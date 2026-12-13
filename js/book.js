@@ -80,7 +80,8 @@
   /* ================= WebGL, or every page as text ================= */
   let gl = null;
   const canvas = $('#gl');
-  try { if (T) gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
+  const webgl2 = (() => { try { const x = document.createElement('canvas').getContext('webgl2'); if (x) { const l = x.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } return !!x; } catch (e) { return false; } })();
+  try { if (T) gl = new T.WebGLRenderer({ canvas, antialias: !webgl2, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
   if (!gl) {
     document.body.classList.add('flat'); document.body.classList.remove('at-cover'); $('#flatNote').hidden = false;
     $('#pnIn').innerHTML = SP.slice(1).map(s => `<section class="flat-sec">${panelHTML(s)}</section>`).join('');
@@ -94,7 +95,8 @@
 
   /* ================= renderer, scene, light ================= */
   const isPhone = Math.min(innerWidth, innerHeight) < 600;
-  const Q = { dpr: Math.min(devicePixelRatio || 1, isPhone ? 1.75 : 2), post: true };
+  const budget = isPhone ? 1.15e6 : 2.6e6;   // drawn pixels per frame
+  const Q = { dpr: Math.max(1, Math.min(devicePixelRatio || 1, isPhone ? 1.5 : 2, Math.sqrt(budget / (innerWidth * innerHeight)))), post: true };
   gl.setPixelRatio(Q.dpr);
   gl.outputColorSpace = T.SRGBColorSpace;
   gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.1;
@@ -113,7 +115,8 @@
   const cvsK = (w, h, k) => { const [c, g] = cvs(Math.round(w * k), Math.round(h * k)); g.setTransform(k, 0, 0, k, 0, 0); return [c, g]; };   // draw in w×h units at k× pixels
   const ctex = (c, flipU, srgb = true) => { const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = MAXANI; if (flipU) { t.repeat.x = -1; t.offset.x = 1; } return t; };
   const IMG = {}, IMGOK = {};
-  const loadImg = src => IMG[src] || (IMG[src] = new Promise(res => { const i = new Image(); i.decoding = 'async'; i.onload = () => { IMGOK[src] = i; res(i); }; i.onerror = () => res(null); i.src = src; }));
+  const loadImg = src => IMG[src] || (IMG[src] = new Promise(res => { const i = new Image(); i.decoding = 'async'; i.onload = () => { const ok = () => { IMGOK[src] = i; res(i); }; if (i.decode) i.decode().then(ok, ok); else ok(); }; i.onerror = () => res(null); i.src = src; }));
+  const TH = n => `img/sm/${n}.jpg`;
   const svgImg = (svg, color) => loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" style="color:${color}" `)));
   const cover = (g, img, x, y, w, h) => { if (!img) { g.fillStyle = '#ccc'; g.fillRect(x, y, w, h); return; } const ia = img.width / img.height, a = w / h; let sw = img.width, sh = img.height, sx = 0, sy = 0; if (ia > a) { sw = sh * a; sx = (img.width - sw) / 2; } else { sh = sw / a; sy = (img.height - sh) / 2; } g.drawImage(img, sx, sy, sw, sh, x, y, w, h); };
   const plain = s => String(s).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
@@ -179,12 +182,16 @@
     const bl = (src, dst, dx, dy) => { blur.uniforms.t.value = src.texture; blur.uniforms.d.value.set(dx, dy); pass(blur, dst); };
     return {
       setSize(W, H) { main.setSize(W, H); A.forEach(r => r.setSize(Math.max(1, W >> 2), Math.max(1, H >> 2))); B.forEach(r => r.setSize(Math.max(1, W >> 3), Math.max(1, H >> 3))); },
-      render(time) {
+      noMSAA() { main.samples = 0; main.dispose(); },
+      render(time, bloom) {
         gl.setRenderTarget(main); gl.render(scene, camera);
+        comp.uniforms.k.value = bloom ? (hdr ? 1 : .8) : 0;
+        if (bloom) {
         bright.uniforms.t.value = main.texture; pass(bright, A[0]);
         const aw = 1 / A[0].width, ah = 1 / A[0].height, bw = 1 / B[0].width, bh = 1 / B[0].height;
         bl(A[0], A[1], aw, 0); bl(A[1], A[0], 0, ah);
         bl(A[0], B[0], bw, 0); bl(B[0], B[1], 0, bh); bl(B[1], B[0], bw * 2, 0); bl(B[0], B[1], 0, bh * 2);
+        }
         comp.uniforms.t.value = main.texture; comp.uniforms.b1.value = A[0].texture; comp.uniforms.b2.value = B[1].texture; comp.uniforms.tm.value = time % 50;
         pass(comp, null);
       },
@@ -554,7 +561,7 @@
       txt(g, 'OUR STORY', PW / 2, 132, `600 22px ${F.caps}`, '#a3203a', 'center', 8);
       txt(g, 'Five seasons, one love', PW / 2, 200, `italic 48px ${F.serif}`, '#3a2a30'); divider(g, 236);
       STORY.forEach((s, i) => {
-        const y = 330 + i * 128, im = IMGOK[K.img(s.big)];
+        const y = 330 + i * 128, im = IMGOK[TH(s.big)];
         g.save(); g.beginPath(); g.arc(150, y - 8, 46, 0, 7); g.clip(); cover(g, im, 104, y - 54, 92, 92); g.restore();
         g.strokeStyle = '#c19a45'; g.lineWidth = 3; g.beginPath(); g.arc(150, y - 8, 48, 0, 7); g.stroke();
         txt(g, s.season.toUpperCase(), 222, y - 16, `500 15px ${F.caps}`, '#a07d3a', 'left', 4); txt(g, plain(s.title), 222, y + 24, `33px ${F.serif}`, '#3a2a30', 'left');
@@ -738,7 +745,7 @@
   const buildInvite = async o => {
     sky(o, 'night', '#120d46', '#5a1f45');
     palace(o, { c1: '#9a1e3c', c2: '#4e0a1d' });
-    const img = await loadImg('img/couple.jpg');
+    const img = await loadImg('img/sm/couple.jpg');
     const h = stand(o, 0, -.27, 0, .16);
     add(h, photoShape(archShape(.4, .54), img), 0, .03, .006);
     add(h, frameOf(archShape(.45, .58), archShape(.4, .54)), 0, .01, -.006);
@@ -774,7 +781,7 @@
   /* ---------- 2 · our story: polaroids pegged on a string of fairy lights ---------- */
   const buildStory = async o => {
     sky(o, 'dusk', '#2b1a5a', '#e07a6b');
-    const imgs = await Promise.all(STORY.map(s => loadImg(K.img(s.big))));
+    const imgs = await Promise.all(STORY.map(s => loadImg(TH(s.big))));
     const st = stand(o, 0, -.2, 0, .12);
     [-.46, .46].forEach(x => { add(st, mesh(new T.CylinderGeometry(.006, .008, .62, 10), GOLD), x, .31, 0); add(st, mesh(new T.SphereGeometry(.014, 12, 10), GOLD), x, .625, 0); });
     const curve = new T.CatmullRomCurve3(catenary([-.46, .6, 0], [.46, .6, 0], .1, 9).map(p => new T.Vector3(...p)));
@@ -1058,7 +1065,7 @@
   /* ---------- 10 · family: a heart of the couple under the night sky, sky lanterns ---------- */
   const buildFamily = async o => {
     sky(o, 'night', '#120c3a', '#7a2a5a');
-    const img = await loadImg('img/medallion.jpg');
+    const img = await loadImg('img/sm/medallion.jpg');
     const st = stand(o, 0, -.2, 0, .12);
     const hp = add(st, photoShape(heartShape(.26), img), 0, .3, .006);
     add(st, frameOf(heartShape(.29), heartShape(.26)), 0, .3, -.008);
@@ -1169,7 +1176,7 @@
       cur += dir; showState(cur);
     }
     skim = -1; showState(cur); arrive(cur);
-    busy = false;
+    busy = false; lastTurn = performance.now();
   };
   const openBook = () => { if (busy || cur) return; K.startMusic(); FX.burst(.6); FWK.fountain(.5, .1, 0, 80); go(1); };
   $('#prev').addEventListener('click', () => go(cur - 1));
@@ -1227,7 +1234,7 @@
     await Promise.all([ensurePop(j), ensurePop(j + 1)]);
     await animLeaf(j, from, to, .22 + Math.abs(to - from) / Math.PI * .75, 'power2.out');
     cur = dest; showState(cur); if (done) arrive(cur);
-    busy = false;
+    busy = false; lastTurn = performance.now();
   };
   const up = e => {
     const P = ptr; if (!P || e.pointerId !== P.id) return; ptr = null;
@@ -1248,16 +1255,19 @@
   addEventListener('deviceorientation', e => { if (e.gamma == null) return; tiltO.x = Math.max(-1, Math.min(1, e.gamma / 35)) * .12; tiltO.y = Math.max(-1, Math.min(1, (e.beta - 50) / 40)) * -.08; }, { passive: true });
 
   /* ================= render loop ================= */
-  let raf = 0, last = performance.now(), ft = 0, fn = 0, warm = 0;
+  let raf = 0, last = performance.now(), ft = 0, fn = 0, warm = 0, lastTurn = performance.now();
   const adapt = dt => {   // if this device struggles: fewer pixels first, then no glow pass, then no shadows
-    if (DEBUG) return; warm += dt; if (warm < 3) return; ft += dt; fn++; if (fn < 90) return; const avg = ft / fn; ft = fn = 0;
-    if (avg < .027) return;
-    if (Q.dpr > 1.2) { Q.dpr = Math.max(1, Q.dpr - .35); gl.setPixelRatio(Q.dpr); layout(); }
+    if (DEBUG) return; warm += dt; if (warm < 2.5 || dt > .1) return;   // one-off hitches (a page being built) don't count
+    ft += dt; fn++; if (fn < 60) return; const avg = ft / fn; ft = fn = 0;
+    if (avg < .024) return;   // ~42 fps or better: keep everything
+    if (Q.dpr > 1.05) { Q.dpr = Math.max(1, Q.dpr - .25); gl.setPixelRatio(Q.dpr); layout(); }
     else if (Q.post && post) Q.post = false;
     else if (gl.shadowMap.enabled) { gl.shadowMap.enabled = false; scene.traverse(m => { if (m.material) [].concat(m.material).forEach(x => { x.needsUpdate = true; }); }); }
+    else if (post && !Q.noAA) { Q.noAA = true; post.noMSAA(); }
   };
   const loop = now => {
     raf = requestAnimationFrame(loop);
+    if (now - last < 11) return;   // 120 Hz screens: draw every other refresh
     const dt = Math.min(.1, (now - last) / 1000); last = now; time += dt;
     applyCam(dt);
     popups.forEach(o => { if (!o) return; if (o.open > 0 || o.g.visible) springPop(o, dt); if (o.g.visible) { if (o.tick && o.open > .2) o.tick(time, dt); tickMarks(o, time, dt); } });
@@ -1268,16 +1278,37 @@
     dust.rotation.y = time * .02; dust.position.y = Math.sin(time * .3) * .03;
     candleLight.intensity = 2.2 + Math.sin(time * 11) * .2 + Math.sin(time * 23) * .12;
     fireLight.intensity += ((fireOn ? fireOn + Math.sin(time * 11) * .08 + Math.sin(time * 23) * .05 : 0) - fireLight.intensity) * Math.min(1, dt * 3);
-    if (post && Q.post) post.render(time); else { gl.setRenderTarget(null); gl.render(scene, camera); }
+    if (post) post.render(time, Q.post); else { gl.setRenderTarget(null); gl.render(scene, camera); }
     adapt(dt);
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } });
   addEventListener('resize', () => layout());
 
+  /* ================= background preparation, only in quiet moments ================= */
+  // Shaders are compiled and textures uploaded before a page is shown, so turning a page never stalls on them.
+  const warmPop = o => {
+    if (!o) return o;
+    try { const c = gl.compileAsync && gl.extensions.has('KHR_parallel_shader_compile') ? gl.compileAsync(o.g, camera, scene) : gl.compile(o.g, camera, scene); if (c && c.catch) c.catch(() => {}); } catch (e) { /* compiled on first draw instead */ }
+    o.g.traverse(m => [].concat(m.material || []).forEach(mt => { for (const k of ['map', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'bumpMap']) if (mt[k] && mt[k].isTexture) gl.initTexture(mt[k]); }));
+    return o;
+  };
+  const quiet = () => !busy && !ptr && performance.now() - lastTurn > 1400;
+  const nextTask = () => {
+    for (const L of [leaves[cur + 1], leaves[cur], leaves[cur - 1], leaves[cur - 2]]) if (L && !L.loaded) return () => { ensureLeafTex(L); gl.initTexture(L.f.material.map); gl.initTexture(L.b.material.map); };
+    for (const d of [1, 2, -1, 3, 4, -2, 5, 6, -3, 7, 8, 9, -4, -5, -6, -7, -8]) { const k = cur + d; if (k >= 1 && k < NS && !built[k]) return () => ensurePop(k).then(warmPop); }
+    return null;
+  };
+  const ric = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 2000 }) : f => setTimeout(f, 120);
+  const pump = () => ric(() => {
+    if (document.hidden || !quiet()) { setTimeout(pump, 400); return; }
+    const t = nextTask(); if (!t) { setTimeout(pump, 1500); return; }
+    Promise.resolve().then(t).catch(() => {}).then(() => setTimeout(pump, 90));
+  });
+
   /* ================= start ================= */
   K.bindMusic($('#music'));
   K.countdown(t => { cdv = t; tickCountdown(); if (Math.abs(cur - 8) <= 1 && texCache.has('L8')) redraw('L8'); });
-  const bar = $('#ldBar'), setP = p => { bar.style.transform = `scaleX(${p})`; };
+  const bar = $('#ldBar'), ldTxt = $('#ldTxt'), setP = (p, t) => { bar.style.transform = `scaleX(${p})`; if (t && ldTxt) ldTxt.textContent = t; };
   (async () => {
     setP(.15);
     const fonts = document.fonts ? Promise.race([Promise.all(['Cinzel', 'Cormorant Garamond', 'Great Vibes', 'Tiro Devanagari Sanskrit', 'Noto Serif Gujarati'].map(f => document.fonts.load(`40px "${f}"`, f.includes('Gujarati') ? 'શુભ' : f.includes('Tiro') ? 'श्री' : 'Aa'))).catch(() => {}), new Promise(r => setTimeout(r, 3500))]) : Promise.resolve();
@@ -1285,20 +1316,22 @@
       ['mandalaInk', Art.mandala({ stroke: '#b98a3a', fillC: '#b98a3a', sw: .6, rings: 10 }), '#b98a3a'], ['mehndiDark', Art.mehndi(), '#7a2e10'], ['compass', Art.compass().replace(/#e2c27a/g, '#8a5a2a'), '#8a5a2a'],
       ...EVENTS.map(e => [e.art, Art[e.art](), e.ink])];
     const artP = Promise.all(arts.map(([k, svg, c]) => svgImg(svg, c).then(i => { ART[k] = i; })));
-    await Promise.all([fonts, artP]); setP(.5);
-    await Promise.all([loadImg('img/couple.jpg'), loadImg('img/medallion.jpg'), ...STORY.map(s => loadImg(K.img(s.big)))]); setP(.75);
+    await Promise.all([fonts, artP]); setP(.5, 'Stringing the marigolds');
+    await Promise.all([loadImg('img/sm/couple.jpg'), loadImg('img/sm/medallion.jpg'), ...STORY.map(s => loadImg(TH(s.big)))]); setP(.75, 'Decorating the mandap');
     const [cc, cgx] = pageCanvas(), [oc, ogx] = pageCanvas(); COVER(cgx, ogx);
     const orm = ctex(oc, false, false);
     Object.assign(cf.material, { map: ctex(cc), roughnessMap: orm, metalnessMap: orm, bumpMap: orm }); cf.material.needsUpdate = true;
     lastPage.material.map = texR(NS - 1); lastPage.material.needsUpdate = true;
     showState(0); setPanel(0); layout();
+    if (leaves[1]) { ensureLeafTex(leaves[1]); gl.initTexture(leaves[1].f.material.map); gl.initTexture(leaves[1].b.material.map); }
     applyCam(10);
-    await ensurePop(1);
-    setP(1);
+    await ensurePop(1).then(warmPop);
+    setP(1, 'Welcome');
     if (!reduce) { cam.pitch = 1.32; cam.dist *= 1.6; cam.yaw = -.6; }
     raf = requestAnimationFrame(loop);
     const l = $('#loader'); l.classList.add('done'); setTimeout(() => l.remove(), 900);
-    let k = 2; const idleBuild = () => { if (k < NS) ensurePop(k++).then(() => setTimeout(idleBuild, 120)); }; setTimeout(idleBuild, 1200);
+    lastTurn = performance.now() + 1100;   // let the opening camera glide finish before preparing pages
+    setTimeout(pump, 1500);
   })();
   window.__startIntro = () => {};
   if (DEBUG) window.__bk = { popups, camera, go, gl, FWK, setLeaf, turnState, showState, Q, get cur() { return cur; }, get busy() { return busy; } };

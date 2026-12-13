@@ -18,16 +18,23 @@ em,i{font-style:italic}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #gl:active{cursor:grabbing}
 
-/* ---------- loader: three pages fanning ---------- */
-.loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:26px;background:radial-gradient(70% 60% at 50% 45%,#2b1620,var(--night));color:var(--gold);transition:opacity .8s,visibility .8s}
+/* ---------- loader: a diya lit inside a marigold garland ---------- */
+.loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(70% 60% at 50% 45%,#3a1420,var(--night));color:var(--gold);transition:opacity .8s,visibility .8s}
 .loader.done{opacity:0;visibility:hidden}
-.ld-book{position:relative;width:76px;height:52px;perspective:300px}
-.ld-book i{position:absolute;left:50%;top:0;width:38px;height:52px;border:1px solid var(--gold);background:rgba(233,199,124,.08);transform-origin:left center;border-radius:0 3px 3px 0;animation:ldp 1.8s cubic-bezier(.6,0,.3,1) infinite}
-.ld-book i:nth-child(2){animation-delay:.25s}.ld-book i:nth-child(3){animation-delay:.5s}
-@keyframes ldp{0%,15%{transform:rotateY(0)}60%,100%{transform:rotateY(-180deg)}}
-.ld-bar{width:150px;height:1px;background:rgba(233,199,124,.2);overflow:hidden}
+.ld-om{font:400 15px/1 "Tiro Devanagari Sanskrit",serif;letter-spacing:.08em;color:var(--gold-2);opacity:.85}
+.ld-art{position:relative;width:180px;height:180px}
+.ld-garland{position:absolute;inset:0;width:100%;height:100%;animation:ldspin 40s linear infinite}
+@keyframes ldspin{to{transform:rotate(360deg)}}
+.ld-glow{position:absolute;left:15px;top:8px;width:150px;height:150px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,190,90,.5),rgba(255,150,60,.14) 55%,rgba(255,150,60,0));animation:ldgl 2.2s ease-in-out infinite alternate}
+@keyframes ldgl{from{opacity:.65;transform:scale(.92)}to{opacity:1;transform:scale(1.05)}}
+.ld-diya{position:absolute;left:45px;top:92px;width:90px;height:45px;overflow:visible}
+.ld-flame{position:absolute;left:82px;top:70px;width:16px;height:31px;border-radius:50% 50% 50% 50%/64% 64% 36% 36%;background:radial-gradient(60% 50% at 50% 72%,#fffdf0 0 22%,#ffd772 44%,#ff8f24 74%,rgba(255,96,0,0) 100%);transform-origin:50% 100%;animation:ldfl 1.15s ease-in-out infinite alternate}
+@keyframes ldfl{0%{transform:scale(1,1) rotate(-2deg)}45%{transform:scale(.9,1.1) rotate(2.5deg)}100%{transform:scale(1.05,.94) rotate(-1deg)}}
+.ld-names{font:400 40px/1.1 var(--script);color:var(--gold-2);text-shadow:0 0 24px rgba(246,200,120,.35);margin-top:-4px}
+.ld-names span{font-size:.7em;opacity:.85}
+.ld-bar{width:170px;height:1px;background:rgba(233,199,124,.2);overflow:hidden}
 .ld-bar i{display:block;height:100%;background:var(--gold);transform:scaleX(.08);transform-origin:left;transition:transform .5s}
-.ld-txt{font:400 11px/1 var(--caps);letter-spacing:.32em;text-transform:uppercase;opacity:.8}
+.ld-txt{font:400 11px/1 var(--caps);letter-spacing:.3em;text-transform:uppercase;opacity:.8;min-height:11px}
 
 /* ---------- top bar ---------- */
 .bar{position:fixed;inset:0 0 auto;z-index:30;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 14px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none;background:linear-gradient(rgba(22,12,18,.75),rgba(22,12,18,0))}
@@ -101,7 +108,7 @@ body.at-cover .panel{opacity:0;pointer-events:none}
 
 /* desktop: a glass card on the left */
 @media (min-width:900px){
-  .panel{left:20px;top:calc(var(--bar) + 12px);width:var(--panel);max-height:calc(100vh - var(--bar) - 110px);overflow:auto;padding:30px 28px 26px;border-radius:18px;background:radial-gradient(120% 60% at 50% 0,rgba(120,40,60,.35),transparent 70%),linear-gradient(160deg,rgba(43,26,40,.9),rgba(22,12,18,.92));border:1px solid rgba(233,199,124,.4);box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 0 0 6px rgba(22,12,18,.6),inset 0 0 0 7px rgba(233,199,124,.22);scrollbar-width:thin;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .panel{left:20px;top:calc(var(--bar) + 12px);width:var(--panel);max-height:calc(100vh - var(--bar) - 110px);overflow:auto;padding:30px 28px 26px;border-radius:18px;background:radial-gradient(120% 60% at 50% 0,rgba(120,40,60,.35),transparent 70%),linear-gradient(160deg,rgba(43,26,40,.9),rgba(22,12,18,.92));border:1px solid rgba(233,199,124,.4);box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 0 0 6px rgba(22,12,18,.6),inset 0 0 0 7px rgba(233,199,124,.22);scrollbar-width:thin}
   .panel::before,.panel::after{content:'';position:absolute;width:26px;height:26px;border:1.5px solid var(--gold);pointer-events:none;opacity:.8}
   .panel::before{top:12px;left:12px;border-right:0;border-bottom:0;border-radius:10px 0 0 0}
   .panel::after{top:12px;right:12px;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
@@ -154,6 +161,6 @@ body.flat .panel::before,body.flat .panel::after{display:none}
 .flat-note{position:relative;z-index:23;max-width:640px;margin:0 auto 40px;padding:0 20px;font:italic 16px var(--serif);color:var(--ink-2)}
 
 @media (prefers-reduced-motion:reduce){
-  .btn.big,.ld-book i,.hint::before,.pn-in>*{animation:none}
+  .btn.big,.ld-garland,.ld-glow,.ld-flame,.hint::before,.pn-in>*{animation:none}
 }
 @media (max-width:420px){.bar-t{letter-spacing:.18em;font-size:10px}}

@@ -22,7 +22,7 @@ window.Kit = (() => {
   const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* unsupported */ } };
   const params = new URLSearchParams(location.search);
   const guest = (params.get('to') || params.get('guest') || '').trim().slice(0, 60);
-  const img = n => `img/${n}.jpg`;
+  const img = n => `img/${n}.jpg`, thumb = n => `img/sm/${n}.jpg`;
   const SHORT = { mehndi: 'Mehndi', raas: 'Raas', haldi: 'Haldi', grah: 'Grahshanti', wedding: 'Wedding' };
   const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   const mapFrame = v => framed ? '' : `<iframe loading="lazy" title="Map to ${esc(v.name)}" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${enc(v.query)}&z=15&output=embed"></iframe>`;
@@ -238,17 +238,22 @@ window.Kit = (() => {
       lb = document.createElement('div'); lb.className = 'kit-lb'; lb.hidden = true;
       lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Photo album');
       lb.innerHTML = `<div class="kit-lb-top"><span class="kit-lb-n"></span><button class="kit-lb-x" type="button" aria-label="Close album">×</button></div>
-        <div class="kit-lb-track" tabindex="0">${ALBUM.map((p, i) => `<figure><img src="${img(p)}" alt="Photo ${i + 1} of ${ALBUM.length}" loading="lazy" decoding="async"></figure>`).join('')}</div>
+        <div class="kit-lb-track" tabindex="0">${ALBUM.map((p, i) => `<figure><img src="${thumb(p)}" data-full="${img(p)}" alt="Photo ${i + 1} of ${ALBUM.length}" loading="lazy" decoding="async"></figure>`).join('')}</div>
         <button class="kit-lb-nav prev" type="button" aria-label="Previous photo">‹</button><button class="kit-lb-nav next" type="button" aria-label="Next photo">›</button>`;
       document.body.appendChild(lb); track = $('.kit-lb-track', lb); n = $('.kit-lb-n', lb);
-      track.addEventListener('scroll', () => { n.textContent = `${idx() + 1} / ${ALBUM.length}`; }, { passive: true });
+      track.addEventListener('scroll', () => { const i = idx(); n.textContent = `${i + 1} / ${ALBUM.length}`; sharpen(i); }, { passive: true });
       $('.kit-lb-x', lb).addEventListener('click', close);
       $('.prev', lb).addEventListener('click', () => go(idx() - 1, true)); $('.next', lb).addEventListener('click', () => go(idx() + 1, true));
       addEventListener('keydown', e => { if (lb.hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(idx() + 1, true); if (e.key === 'ArrowLeft') go(idx() - 1, true); });
       built = true;
     };
     const idx = () => Math.round(track.scrollLeft / track.clientWidth);
-    const go = (i, smooth) => { i = Math.max(0, Math.min(ALBUM.length - 1, i)); track.scrollTo({ left: i * track.clientWidth, behavior: smooth && !reduce ? 'smooth' : 'auto' }); n.textContent = `${i + 1} / ${ALBUM.length}`; };
+    const sharpen = i => [i, i + 1, i - 1, i + 2].forEach(k => {   // full-size photo for this slide and its neighbours, swapped in once decoded
+      const f = track.children[k], im = f && f.querySelector('img[data-full]'); if (!im) return;
+      const url = im.dataset.full; delete im.dataset.full; im.loading = 'eager';
+      const pre = new Image(); pre.src = url; (pre.decode ? pre.decode() : Promise.resolve()).catch(() => {}).then(() => { im.src = url; });
+    });
+    const go = (i, smooth) => { i = Math.max(0, Math.min(ALBUM.length - 1, i)); sharpen(i); track.scrollTo({ left: i * track.clientWidth, behavior: smooth && !reduce ? 'smooth' : 'auto' }); n.textContent = `${i + 1} / ${ALBUM.length}`; };
     function open(name) { if (!built) build(); last = document.activeElement; lb.hidden = false; document.documentElement.style.overflow = 'hidden'; go(Math.max(0, ALBUM.indexOf(name)), false); $('.kit-lb-x', lb).focus(); }
     function close() { lb.hidden = true; document.documentElement.style.overflow = ''; if (last) last.focus(); }
     return { open, close };
