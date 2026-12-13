@@ -41,7 +41,7 @@
     }
     switch (sp.id) {
       case 'cover': return '';
-      case 'invite': return `<p class="pk" lang="sa">${I.ganesh}</p><p class="pl">${esc(I.lede)}</p><h2 class="nm">${esc(I.bride)} <i>&amp;</i> ${esc(I.groom)}</h2>
+      case 'invite': return `<p class="pk deva" lang="sa">${I.ganesh}</p><p class="psk" lang="sa">${I.shloka}</p><p class="pl">${esc(I.lede)}</p><h2 class="nm">${esc(I.bride)} <i>&amp;</i> ${esc(I.groom)}</h2>
         <p class="ps">${esc(I.bride)}, daughter of ${esc(I.brideParents)}</p><p class="ps">${esc(I.groom)}, son of ${esc(I.groomParents)}</p><p class="pq">“${esc(I.quote)}”</p>
         <div class="pa"><button class="btn btn-line" type="button" data-album>Open the photo album</button></div>`;
       case 'story': return `<p class="pk">Our story</p><h2>Five seasons, <em>one love</em></h2><ol class="pst">${STORY.map(s => `<li><span>${esc(s.season)}</span>${s.title}</li>`).join('')}</ol>
@@ -58,8 +58,10 @@
     }
     return '';
   };
-  const chips = $('#chips');
+  const chips = $('#chips'), dots = $('#dots');
   chips.innerHTML = SP.map((s, i) => `<button class="chip" type="button" role="tab" data-i="${i}">${esc(s.chip)}</button>`).join('');
+  dots.innerHTML = SP.map((s, i) => `<button class="dot" type="button" data-i="${i}" aria-label="${esc(s.chip)}"></button>`).join('');
+  const seen = new Set([0]);
   let cdv = null;
   const tickCountdown = () => { if (!cdv) return; const m = { cdD: cdv.d, cdH: cdv.h, cdM: cdv.m, cdS: cdv.s }; for (const k in m) { const el = document.getElementById(k); if (el) el.textContent = k === 'cdD' ? m[k] : K.pad(m[k]); } };
   const setPanel = s => {
@@ -68,8 +70,13 @@
     $$('[data-album]', $('#pnIn')).forEach(b => b.addEventListener('click', () => K.album.open(ALBUM[0])));
     const ib = $('#icsB'); if (ib) ib.addEventListener('click', K.ics);
     $$('.chip', chips).forEach((c, i) => { c.setAttribute('aria-selected', i === s); if (i === s) c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' }); });
-    $('#pg').textContent = s ? `${s} / ${NS - 1} · ${sp.chip}` : '';
-    $('#barT').textContent = s ? sp.chip : 'A pop-up storybook';
+    $('#pg').textContent = s ? `Page ${s} of ${NS - 1}: ${sp.chip}` : '';
+    seen.add(s); $$('.dot', dots).forEach((d, i) => { d.setAttribute('aria-current', i === s); d.classList.toggle('seen', seen.has(i)); });
+    const bt = $('#barT'), bk = $('#barK'), title = s ? sp.chip : `${I.bride} & ${I.groom}`;
+    if (bt.textContent !== title) {
+      bt.textContent = title; bt.classList.toggle('nm', !s); bk.textContent = s ? `Page ${s} of ${NS - 1}` : '31 · 01 · 2027';
+      const c = bt.parentNode; c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+    }
     $('#prev').disabled = s === 0; $('#next').disabled = s === NS - 1;
     document.body.classList.toggle('at-cover', s === 0);
     const h = $('#hint'); h.textContent = sp.hint || ''; h.classList.remove('show'); if (sp.hint) setTimeout(() => h.classList.add('show'), 900);
@@ -510,7 +517,7 @@
 
   /* ================= page textures ================= */
   const PW = 720, PH = 1008, RES = isPhone ? 1.15 : 1.35;
-  const F = { caps: 'Cinzel, Georgia, serif', serif: '"Cormorant Garamond", Georgia, serif', script: '"Great Vibes", cursive', deva: '"Tiro Devanagari Sanskrit", serif', guj: '"Noto Serif Gujarati", serif' };
+  const F = { caps: 'Cinzel, Georgia, serif', serif: '"Cormorant Garamond", Georgia, serif', script: '"Great Vibes", cursive', deva: 'Sahitya, "Noto Serif Devanagari", serif', devaD: 'Eczar, Sahitya, serif', guj: '"Noto Serif Gujarati", serif' };
   const txt = (g, s, x, y, font, color, align = 'center', ls = 0) => { g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic'; if (ls && 'letterSpacing' in g) g.letterSpacing = ls + 'px'; g.fillText(s, x, y); if ('letterSpacing' in g) g.letterSpacing = '0px'; };
   const wrap = (g, s, x, y, maxW, lh, font, color, align = 'center') => {
     g.font = font; const words = String(s).split(/\s+/); let line = '', yy = y;
@@ -545,8 +552,8 @@
   const LEFT = {
     invite: g => {
       paper(g, 'L', '#b3203f', 11); border(g);
-      txt(g, plain(I.ganesh), PW / 2, 128, `32px ${F.deva}`, '#a3203a');
-      I.shloka.split('<br>').forEach((l, i) => txt(g, l, PW / 2, 178 + i * 38, `23px ${F.deva}`, '#7a5a3a'));
+      txt(g, plain(I.ganesh), PW / 2, 130, `600 36px ${F.devaD}`, '#a3203a');
+      I.shloka.split('<br>').forEach((l, i) => txt(g, l, PW / 2, 182 + i * 40, `700 25px ${F.deva}`, '#6e4a2c'));
       wrap(g, I.bless.toUpperCase(), PW / 2, 270, 540, 27, `500 14px ${F.caps}`, '#8a6a3a');
       let y = wrap(g, I.lede, PW / 2, 342, 530, 35, `italic 27px ${F.serif}`, '#4a3a30');
       txt(g, I.bride, PW / 2, y + 76, `98px ${F.script}`, '#7a1430');
@@ -1119,11 +1126,19 @@
   const goal = { ...cam };
   const user = { yaw: 0, pitch: 0 }; let idle = 0; const tiltO = { x: 0, y: 0 };
   let rect = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+  // Tall screens cannot show both pages at a readable size, so the guest picks one: the left page (the words),
+  // both pages, or the pop-up on the right. While a page turns the camera pulls back to show the whole spread.
+  let phoneView = 'pop', turning = false, tall = false;
+  const narrow = () => tall;
   const frame = s => {
-    const narrow = rect.w / rect.h < 1.05;
     let r, tx, ty, tz, pitch;
     if (s === 0) { r = .9; tx = .5; ty = .06; tz = .06; pitch = 1.0; }
-    else if (narrow) { r = .72; tx = .44; ty = .26; tz = 0; pitch = .55; }
+    else if (narrow()) {
+      const v = turning ? 'both' : phoneView;
+      if (v === 'left') { r = .57; tx = -.5; ty = .03; tz = .05; pitch = 1.02; }
+      else if (v === 'both') { r = 1.08; tx = 0; ty = .16; tz = .02; pitch = .74; }
+      else { r = .72; tx = .44; ty = .26; tz = 0; pitch = .55; }
+    }
     else { r = .93; tx = .17; ty = .23; tz = 0; pitch = .52; }
     const tv = Math.tan(camera.fov * Math.PI / 360), H0 = innerHeight, tvR = tv * rect.h / H0, thR = tv * rect.w / H0;
     Object.assign(goal, { tx, ty, tz, pitch, dist: r / Math.min(tvR, thR) * 1.02, yaw: 0 });
@@ -1133,23 +1148,37 @@
     gl.setSize(w, h, false); camera.aspect = w / h;
     const db = new T.Vector2(); gl.getDrawingBufferSize(db); if (post) post.setSize(db.x, db.y);
     ptsMats.forEach(m => { m.uniforms.sc.value = db.y / (2 * Math.tan(camera.fov * Math.PI / 360)); });
-    const bar = 58, dock = $('#dock').offsetHeight + 14, pr = $('#panel').getBoundingClientRect();
+    // the panel's resting place, not where its slide-in animation has it right now
+    const bar = $('.bar').offsetHeight, dock = $('#dock').offsetHeight + 14, pn = $('#panel'), pr = { top: pn.offsetTop, right: pn.offsetLeft + pn.offsetWidth };
     if (view === 0) rect = { x: 0, y: bar, w, h: h - bar - ($('#start').offsetHeight + 30) };
     else if (w >= 900) rect = { x: pr.right + 10, y: bar, w: w - pr.right - 20, h: h - bar - dock };
-    else rect = { x: 0, y: bar, w, h: Math.max(200, pr.top - bar) };
+    else rect = { x: 0, y: bar, w, h: pr.top - bar };
+    tall = rect.w / rect.h < 1.05;
+    if (view && tall) rect.h -= 52;   // room for the page switch under the book
+    rect.h = Math.max(200, rect.h);
     camera.setViewOffset(w, h, w / 2 - (rect.x + rect.w / 2), h / 2 - (rect.y + rect.h / 2), w, h);
     camera.updateProjectionMatrix();
+    const root = document.documentElement.style;
+    root.setProperty('--views-b', Math.round(h - rect.y - rect.h - 46) + 'px'); root.setProperty('--bk-cx', Math.round(rect.x + rect.w / 2) + 'px'); root.setProperty('--bk-mid', Math.round(rect.y + rect.h / 2) + 'px');
+    document.body.classList.toggle('narrow', narrow());
     frame(view);
   };
-  let time = 0;
+  let time = 0, camYaw = 0, camPitch = 1;
+  // zoom and pan sit on top of the framing: Z is what is shown, Zg where it is heading
+  const Z = { k: 1, x: 0, z: 0 }, Zg = { k: 1, x: 0, z: 0 }, ZMAX = 3.2;
+  const place = () => {
+    const tx = cam.tx + Z.x, tz = cam.tz + Z.z, d = cam.dist / Z.k;
+    camera.position.set(tx + d * Math.sin(camYaw) * Math.cos(camPitch), cam.ty + d * Math.sin(camPitch), tz + d * Math.cos(camYaw) * Math.cos(camPitch));
+    camera.lookAt(tx, cam.ty, tz); camera.updateMatrixWorld();
+  };
   const applyCam = dt => {
-    const k = 1 - Math.exp(-dt * 3);
+    const k = 1 - Math.exp(-dt * 3), kz = 1 - Math.exp(-dt * 9);
     ['tx', 'ty', 'tz', 'dist', 'pitch', 'yaw'].forEach(p => { cam[p] += (goal[p] - cam[p]) * k; });
+    ['k', 'x', 'z'].forEach(p => { Z[p] += (Zg[p] - Z[p]) * kz; });
     idle += dt; if (idle > 3 && !ptr) { const d = 1 - Math.min(1, dt * 1.5); user.yaw *= d; user.pitch *= d; }
-    const drift = view === 0 ? Math.sin(time * .3) * .14 : Math.sin(time * .2) * .03;
-    const yaw = cam.yaw + user.yaw + tiltO.x + drift, pitch = Math.max(.2, Math.min(1.35, cam.pitch + user.pitch + tiltO.y));
-    camera.position.set(cam.tx + cam.dist * Math.sin(yaw) * Math.cos(pitch), cam.ty + cam.dist * Math.sin(pitch), cam.tz + cam.dist * Math.cos(yaw) * Math.cos(pitch));
-    camera.lookAt(cam.tx, cam.ty, cam.tz);
+    const drift = view === 0 ? Math.sin(time * .3) * .14 : Math.sin(time * .2) * .03 / Z.k;
+    camYaw = cam.yaw + user.yaw + tiltO.x / Z.k + drift; camPitch = Math.max(.2, Math.min(1.35, cam.pitch + user.pitch + tiltO.y / Z.k));
+    place();
   };
 
   /* ================= turning pages ================= */
@@ -1159,13 +1188,17 @@
     if (o && o.fireAt) { fireLight.position.copy(popWorld(o, o.fireAt[0], o.fireAt[1] + .15, o.fireAt[2])); fireOn = .5; } else fireOn = 0;
     if (s === 7) setTimeout(() => { if (cur === 7) fireworks(o, 5); }, 1300);
     if (s === NS - 1) setTimeout(() => { if (cur === NS - 1) fireworks(o, 4); }, 1500);
-    if (s >= 1 && !tipShown) { tipShown = true; setTimeout(() => { if (cur >= 1 && !busy) showHint('Tip: drag a page with your finger to turn it'); }, 7000); }
+    if (s >= 1 && !tipShown) {
+      tipShown = true;
+      setTimeout(() => { if (cur >= 1 && !busy) showHint('Tip: drag a page with your finger to turn it'); }, 7000);
+      setTimeout(() => { if (cur >= 1 && !busy && Zg.k < 1.05) showHint(matchMedia('(pointer:coarse)').matches ? 'Tip: pinch or double-tap to zoom in' : 'Tip: scroll or double-click to zoom in'); }, 16000);
+    }
   };
   const go = async to => {
     to = Math.max(0, Math.min(NS - 1, to)); if (busy || to === cur) return; busy = true;
     const dir = Math.sign(to - cur), steps = Math.abs(to - cur), dur = steps > 1 ? .6 : 1.15;
     skim = steps > 1 ? to : -1;
-    view = to; setPanel(to); layout();
+    view = to; turning = true; resetZoom(); setPanel(to); layout();
     $('#hint').classList.remove('show');
     await ensurePop(to);
     while (cur !== to) {
@@ -1176,6 +1209,7 @@
       cur += dir; showState(cur);
     }
     skim = -1; showState(cur); arrive(cur);
+    turning = false; frame(view);
     busy = false; lastTurn = performance.now();
   };
   const openBook = () => { if (busy || cur) return; K.startMusic(); FX.burst(.6); FWK.fountain(.5, .1, 0, 80); go(1); };
@@ -1188,38 +1222,110 @@
   let hintT = 0;
   const showHint = s => { const h = $('#hint'); h.textContent = s; h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => { h.textContent = SP[view].hint || ''; }, 3500); };
 
-  /* ================= pointer: drag a page to turn it, drag the table to look around, tap to play ================= */
+  /* ================= pointer: drag a page to turn it, drag the table to look around, tap to play,
+     pinch / scroll / double-tap to zoom, and once zoomed in, drag to move around ================= */
   const ray = new T.Raycaster(), ndc = new T.Vector2();
-  const castAt = (x, y, objs) => { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.intersectObjects(objs, true); };
+  const setRay = (x, y) => { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); };
+  const castAt = (x, y, objs) => { setRay(x, y); return ray.intersectObjects(objs, true); };
   const screenX = (x, y, z) => { const v = new T.Vector3(x, y, z).project(camera); return (v.x + 1) / 2 * innerWidth; };
-  let ptr = null;
+  const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  const groundAt = (x, y) => { setRay(x, y); ground.constant = -cam.ty; const v = new T.Vector3(); return ray.ray.intersectPlane(ground, v) ? v : null; };
+
+  /* ---------- zoom ---------- */
+  const zoomed = () => Zg.k > 1.04 || Math.abs(Zg.x) > .02 || Math.abs(Zg.z) > .02;
+  const clampPan = () => [Z, Zg].forEach(o => { o.x = Math.max(-1.12 - goal.tx, Math.min(1.12 - goal.tx, o.x)); o.z = Math.max(-.72 - goal.tz, Math.min(.72 - goal.tz, o.z)); });
+  const zoomUI = () => {
+    $('#zOut').disabled = Zg.k <= 1.01; $('#zIn').disabled = Zg.k >= ZMAX - .01; $('#zReset').hidden = !zoomed();
+    canvas.style.cursor = zoomed() ? 'move' : '';
+  };
+  const resetZoom = () => { Object.assign(Zg, { k: 1, x: 0, z: 0 }); zoomUI(); };
+  // keep the point under (x, y) still while the zoom changes; smooth = glide there, otherwise jump (fingers)
+  const zoomAt = (x, y, k, smooth) => {
+    const was = { ...Z };
+    Object.assign(Z, Zg); place(); const a = groundAt(x, y);
+    Z.k = Zg.k = Math.max(1, Math.min(ZMAX, k)); place(); const h = groundAt(x, y);
+    if (a && h) { Zg.x = Z.x += a.x - h.x; Zg.z = Z.z += a.z - h.z; }
+    if (Zg.k <= 1.001) Zg.x = Zg.z = 0;
+    clampPan(); if (smooth) Object.assign(Z, was); place(); zoomUI(); idle = 0;
+  };
+  const zoomTo = (x, y, k) => {   // double-tap: bring that spot to the middle and zoom in on it
+    Object.assign(Z, Zg); place(); const a = groundAt(x, y); const was = { ...Z };
+    if (a) { Zg.x = a.x - goal.tx; Zg.z = a.z - goal.tz; } Zg.k = k; clampPan(); Object.assign(Z, was); zoomUI();
+  };
+  const mid = () => [rect.x + rect.w / 2, rect.y + rect.h / 2];
+  $('#zIn').addEventListener('click', () => { if (cur) zoomAt(...mid(), Zg.k * 1.45, true); });
+  $('#zOut').addEventListener('click', () => { if (cur) zoomAt(...mid(), Zg.k / 1.45, true); });
+  $('#zReset').addEventListener('click', resetZoom);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault(); if (cur === 0 || busy) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Zg.k * Math.exp(-dy * (e.ctrlKey ? .01 : .0016)), !e.ctrlKey);
+  }, { passive: false });
+  // left page / both / pop-up, on tall screens
+  const views = $('#views');
+  views.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.v === phoneView) return;
+    phoneView = b.dataset.v; $$('button', views).forEach(x => x.setAttribute('aria-pressed', x === b));
+    resetZoom(); user.yaw = user.pitch = 0; frame(view); K.buzz(8);
+  });
+
+  /* ---------- fingers and mouse ---------- */
+  const fingers = new Map();
+  let ptr = null, pinch = null, lastTap = null;
+  const startPinch = () => {
+    const P = ptr; ptr = null;
+    if (P) { if (P.started) finishDrag(P, false); else if (P.mode === 'orbit') { user.yaw = P.yaw; user.pitch = P.pitch; } }
+    const [a, b] = [...fingers.values()];
+    Object.assign(Z, Zg); place();
+    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: Zg.k, anchor: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2) };
+  };
   canvas.addEventListener('pointerdown', e => {
-    if (ptr) return;
-    canvas.setPointerCapture(e.pointerId); idle = 0; AC();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } idle = 0; AC();
+    if (fingers.size === 2 && cur > 0 && !busy) { startPinch(); return; }
+    if (ptr || pinch || fingers.size > 1) return;
     const P = ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), yaw: user.yaw, pitch: user.pitch, moved: 0, mode: 'orbit', hist: [[e.clientX, performance.now()]] };
     if (busy) return;
     const o = popups[cur];
     if (o && o.g.visible) { const hit = castAt(e.clientX, e.clientY, o.taps).find(h => h.object.userData.tap); if (hit) { P.mode = 'tap'; P.hit = hit; return; } }
     if (cur === 0) { if (castAt(e.clientX, e.clientY, [coverG]).length) { P.mode = 'pageF'; P.j = 0; } return; }
+    if (zoomed()) { P.mode = 'pan'; Object.assign(Z, Zg); place(); P.anchor = groundAt(e.clientX, e.clientY); return; }
     const Rm = cur < NL ? leaves[cur].f : null, Lm = cur >= 2 ? leaves[cur - 1].b : cb;
     const hit = castAt(e.clientX, e.clientY, [Rm, Lm].filter(Boolean))[0];
     if (hit) { P.hitUV = hit.uv; if (hit.object === Rm) { P.mode = 'pageF'; P.j = cur; } else { P.mode = 'pageB'; P.j = cur - 1; } }
   });
   canvas.addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
+    if (pinch) {
+      if (fingers.size < 2) return;
+      const [a, b] = [...fingers.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      Z.k = Zg.k = Math.max(1, Math.min(ZMAX, pinch.k0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0)); Z.x = Zg.x; Z.z = Zg.z; place();
+      const h = groundAt(mx, my); if (h && pinch.anchor) { Zg.x = Z.x += pinch.anchor.x - h.x; Zg.z = Z.z += pinch.anchor.z - h.z; clampPan(); place(); }
+      zoomUI(); idle = 0; return;
+    }
     const P = ptr;
-    if (!P) { if (e.pointerType !== 'mouse' || busy) return; const o = popups[cur]; let c = cur === 0 ? 'pointer' : 'grab'; if (o && o.g.visible && castAt(e.clientX, e.clientY, o.taps).length) c = 'pointer'; canvas.style.cursor = c; return; }
+    if (!P) { if (e.pointerType !== 'mouse' || busy || zoomed()) return; const o = popups[cur]; let c = cur === 0 ? 'pointer' : 'grab'; if (o && o.g.visible && castAt(e.clientX, e.clientY, o.taps).length) c = 'pointer'; canvas.style.cursor = c; return; }
     if (e.pointerId !== P.id) return;
     const dx = e.clientX - P.x, dy = e.clientY - P.y, now = performance.now(); P.moved = Math.max(P.moved, Math.hypot(dx, dy)); P.hist.push([e.clientX, now]); if (P.hist.length > 8) P.hist.shift();
+    if (P.mode === 'tap' && P.moved > 10) {   // a drag that starts on a pop-up looks around (or moves around, when zoomed in)
+      if (zoomed()) { P.mode = 'pan'; Object.assign(Z, Zg); place(); P.anchor = groundAt(P.x, P.y); } else P.mode = 'orbit';
+    }
+    if (P.mode === 'pan') {
+      if (P.moved < 4 || !P.anchor) return;
+      Object.assign(Z, Zg); place(); const h = groundAt(e.clientX, e.clientY);
+      if (h) { Zg.x = Z.x += P.anchor.x - h.x; Zg.z = Z.z += P.anchor.z - h.z; clampPan(); place(); zoomUI(); }
+      idle = 0; return;
+    }
     if (P.mode === 'pageF' || P.mode === 'pageB') {
       if (!P.started) {
         if (P.moved < 10) return;
         if (!busy && cur > 0 && Math.abs(dx) >= Math.abs(dy) * .8) {
-          // dragging the "wrong" way pulls the neighbouring leaf instead (on phones only the right page is in view)
+          // dragging the "wrong" way pulls the neighbouring leaf instead (on phones only one page may be in view)
           if (P.mode === 'pageF' && dx > 0) { P.mode = 'pageB'; P.j = cur - 1; }
           else if (P.mode === 'pageB' && dx < 0 && cur < NL) { P.mode = 'pageF'; P.j = cur; }
         }
         if (busy || Math.abs(dx) < Math.abs(dy) * .8 || (P.mode === 'pageF' ? dx > 0 : dx < 0)) { P.mode = 'orbit'; return; }
-        P.started = true; busy = true; skim = -1; turnState(P.j); sfx('page'); if (P.j === 0) K.startMusic();
+        P.started = true; busy = true; skim = -1; turnState(P.j); sfx('page'); turning = true; frame(view);
         P.px = Math.max(120, Math.abs(screenX(1, .05, 0) - screenX(0, .05, 0)));
       }
       const u = P.mode === 'pageF' ? clamp01(-dx / (P.px * 1.5)) : clamp01(1 - dx / (P.px * 1.5));
@@ -1234,9 +1340,12 @@
     await Promise.all([ensurePop(j), ensurePop(j + 1)]);
     await animLeaf(j, from, to, .22 + Math.abs(to - from) / Math.PI * .75, 'power2.out');
     cur = dest; showState(cur); if (done) arrive(cur);
+    turning = false; frame(view);
     busy = false; lastTurn = performance.now();
   };
   const up = e => {
+    fingers.delete(e.pointerId);
+    if (pinch) { if (fingers.size < 2) { pinch = null; zoomUI(); } return; }
     const P = ptr; if (!P || e.pointerId !== P.id) return; ptr = null;
     const now = performance.now();
     if (P.started) { const h0 = P.hist.find(h => now - h[1] < 140) || P.hist[0], vx = (e.clientX - h0[0]) / Math.max(16, now - h0[1]); finishDrag(P, P.mode === 'pageF' ? (P.u > .4 || vx < -.4) : (P.u < .6 || vx > .4)); return; }
@@ -1247,15 +1356,26 @@
     }
     if (P.mode === 'tap') { K.buzz(12); P.hit.object.userData.tap(P.hit); return; }
     if (cur === 0) { openBook(); return; }
-    if ((P.mode === 'pageF' || P.mode === 'pageB') && P.hitUV && P.hitUV.x > .72) { go(cur + (P.mode === 'pageF' ? 1 : -1)); return; }
+    if (busy) return;
+    // a second tap on the same spot zooms in there (or back out)
+    const at = e.timeStamp || now;   // when the finger lifted, even if this frame was slow to get to it
+    if (lastTap && at - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 36) {
+      lastTap = null; if (zoomed()) resetZoom(); else zoomTo(e.clientX, e.clientY, 2.3); K.buzz(8); return;
+    }
+    const tap = lastTap = { t: at, x: e.clientX, y: e.clientY };
+    if (!zoomed() && (P.mode === 'pageF' || P.mode === 'pageB') && P.hitUV && P.hitUV.x > .72) { const d = P.mode === 'pageF' ? 1 : -1; setTimeout(() => { if (lastTap === tap) go(cur + d); }, 350); return; }
     FX.pop(e.clientX, e.clientY, 10);
   };
   canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', e => { const P = ptr; if (!P || e.pointerId !== P.id) return; ptr = null; if (P.started) finishDrag(P, false); });
+  canvas.addEventListener('pointercancel', e => {
+    fingers.delete(e.pointerId);
+    if (pinch) { if (fingers.size < 2) { pinch = null; zoomUI(); } return; }
+    const P = ptr; if (!P || e.pointerId !== P.id) return; ptr = null; if (P.started) finishDrag(P, false);
+  });
   addEventListener('deviceorientation', e => { if (e.gamma == null) return; tiltO.x = Math.max(-1, Math.min(1, e.gamma / 35)) * .12; tiltO.y = Math.max(-1, Math.min(1, (e.beta - 50) / 40)) * -.08; }, { passive: true });
 
   /* ================= render loop ================= */
-  let raf = 0, last = performance.now(), ft = 0, fn = 0, warm = 0, lastTurn = performance.now();
+  let raf = 0, last = performance.now(), ft = 0, fn = 0, warm = 0, lastTurn = performance.now(), lbEl = null;
   const adapt = dt => {   // if this device struggles: fewer pixels first, then no glow pass, then no shadows
     if (DEBUG) return; warm += dt; if (warm < 2.5 || dt > .1) return;   // one-off hitches (a page being built) don't count
     ft += dt; fn++; if (fn < 60) return; const avg = ft / fn; ft = fn = 0;
@@ -1268,6 +1388,7 @@
   const loop = now => {
     raf = requestAnimationFrame(loop);
     if (now - last < 11) return;   // 120 Hz screens: draw every other refresh
+    lbEl = lbEl || $('.kit-lb'); if (lbEl && !lbEl.hidden) { last = now; return; }   // the photo album covers the book: no need to draw it
     const dt = Math.min(.1, (now - last) / 1000); last = now; time += dt;
     applyCam(dt);
     popups.forEach(o => { if (!o) return; if (o.open > 0 || o.g.visible) springPop(o, dt); if (o.g.visible) { if (o.tick && o.open > .2) o.tick(time, dt); tickMarks(o, time, dt); } });
@@ -1311,7 +1432,7 @@
   const bar = $('#ldBar'), ldTxt = $('#ldTxt'), setP = (p, t) => { bar.style.transform = `scaleX(${p})`; if (t && ldTxt) ldTxt.textContent = t; };
   (async () => {
     setP(.15);
-    const fonts = document.fonts ? Promise.race([Promise.all(['Cinzel', 'Cormorant Garamond', 'Great Vibes', 'Tiro Devanagari Sanskrit', 'Noto Serif Gujarati'].map(f => document.fonts.load(`40px "${f}"`, f.includes('Gujarati') ? 'શુભ' : f.includes('Tiro') ? 'श्री' : 'Aa'))).catch(() => {}), new Promise(r => setTimeout(r, 3500))]) : Promise.resolve();
+    const fonts = document.fonts ? Promise.race([Promise.all(['Cinzel', 'Cormorant Garamond', 'Great Vibes', '600 Eczar', '700 Sahitya', '400 Sahitya', 'Noto Serif Gujarati'].map(f => { const [w, n] = /^\d+ /.test(f) ? [f.split(' ')[0], f.slice(4)] : ['400', f]; return document.fonts.load(`${w} 40px "${n}"`, n === 'Noto Serif Gujarati' ? 'શુભ' : /Eczar|Sahitya/.test(n) ? 'श्री गणेशाय' : 'Aa'); })).catch(() => {}), new Promise(r => setTimeout(r, 3500))]) : Promise.resolve();
     const arts = [['mandala', Art.mandala({ stroke: '#e9c77c', fillC: '#e9c77c', sw: .55 }), '#e9c77c'], ['mandalaMask', Art.mandala({ stroke: '#ff46ff', fillC: '#ff46ff', sw: .55 }), '#ff46ff'],
       ['mandalaInk', Art.mandala({ stroke: '#b98a3a', fillC: '#b98a3a', sw: .6, rings: 10 }), '#b98a3a'], ['mehndiDark', Art.mehndi(), '#7a2e10'], ['compass', Art.compass().replace(/#e2c27a/g, '#8a5a2a'), '#8a5a2a'],
       ...EVENTS.map(e => [e.art, Art[e.art](), e.ink])];
@@ -1334,5 +1455,5 @@
     setTimeout(pump, 1500);
   })();
   window.__startIntro = () => {};
-  if (DEBUG) window.__bk = { popups, camera, go, gl, FWK, setLeaf, turnState, showState, Q, get cur() { return cur; }, get busy() { return busy; } };
+  if (DEBUG) window.__bk = { popups, camera, go, gl, FWK, setLeaf, turnState, showState, Q, Z, Zg, cam, goal, get rect() { return rect; }, get view() { return phoneView; }, get cur() { return cur; }, get busy() { return busy; } };
 })();

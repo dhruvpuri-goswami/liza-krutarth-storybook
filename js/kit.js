@@ -126,24 +126,38 @@ window.Kit = (() => {
         try { await a.play(); ramp(vol, 2000); }
         catch (err) { if (err && err.name === 'NotAllowedError') throw err; useSynth = true; return synth.play(); }
       },
-      pause() { if (useSynth) return synth.pause(); ramp(0, 500, () => a.pause()); },
+      pause() { if (useSynth) return synth.pause(); if (document.hidden) { cancelAnimationFrame(fade); a.pause(); return; } ramp(0, 500, () => a.pause()); },   // hidden tabs get no animation frames, so stop at once
     };
   })();
-  let mBtn = null;
+  let mBtn = null, want = true, trying = false;   // want: the guest has not switched the music off
+  try { if (sessionStorage.getItem('kit-music') === 'off') want = false; } catch (e) { /* private mode */ }
+  const remember = () => { try { if (want) sessionStorage.removeItem('kit-music'); else sessionStorage.setItem('kit-music', 'off'); } catch (e) { /* private mode */ } };
   const setPlaying = on => {
     playing = on; if (!mBtn) return;
     mBtn.setAttribute('aria-pressed', on); mBtn.setAttribute('aria-label', on ? 'Pause music' : 'Play music');
-    const t = $('.m-txt', mBtn); if (t) t.textContent = on ? (music.title ? `♪ ${music.title}` : 'Music on') : 'Music off';
+    mBtn.classList.toggle('waiting', !on && want);
+    const t = $('.m-txt', mBtn); if (t) t.textContent = on ? (music.title ? `♪ ${music.title}` : 'Music on') : want ? 'Tap for music' : 'Music off';
   };
-  const startMusic = () => Promise.resolve().then(() => music.play()).then(() => setPlaying(true)).catch(() => setPlaying(false));
+  // Phones only allow sound from inside a tap or key handler, so play() is called right here, never after a delay.
+  const startMusic = () => {
+    if (playing || trying) return Promise.resolve(playing);
+    want = true; remember(); trying = true;
+    let p; try { p = music.play(); } catch (e) { p = Promise.reject(e); }
+    return Promise.resolve(p).then(() => { trying = false; if (want) setPlaying(true); else music.pause(); return want; }, () => { trying = false; setPlaying(false); return false; });
+  };
+  const stopMusic = () => { want = false; remember(); music.pause(); setPlaying(false); };
+  // The music stays on: it starts with the guest's first tap or key press anywhere on the page, and comes back
+  // after they switch apps or take a call (on the next tap, if the phone will not allow it straight away).
+  const onGesture = e => { if (!want || playing || trying || document.hidden || (mBtn && mBtn.contains(e.target))) return; startMusic(); };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, onGesture, true));
+  let hid = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (playing) { hid = true; music.pause(); setPlaying(false); } }
+    else if (hid && want) { hid = false; startMusic(); }
+  });
   const bindMusic = btn => {
-    mBtn = btn;
-    btn.addEventListener('click', () => { if (playing) { music.pause(); setPlaying(false); } else { startMusic(); setPlaying(true); } });
-    let hid = false;
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && playing) { music.pause(); hid = true; }
-      else if (!document.hidden && hid) { hid = false; Promise.resolve(music.play()).catch(() => setPlaying(false)); }
-    });
+    mBtn = btn; setPlaying(playing);
+    btn.addEventListener('click', () => { if (playing || trying) stopMusic(); else startMusic(); });
   };
 
   /* ---------- particles: one canvas for petals, stars, confetti and sparks ---------- */
@@ -242,20 +256,54 @@ window.Kit = (() => {
         <button class="kit-lb-nav prev" type="button" aria-label="Previous photo">‹</button><button class="kit-lb-nav next" type="button" aria-label="Next photo">›</button>`;
       document.body.appendChild(lb); track = $('.kit-lb-track', lb); n = $('.kit-lb-n', lb);
       track.addEventListener('scroll', () => { const i = idx(); n.textContent = `${i + 1} / ${ALBUM.length}`; sharpen(i); }, { passive: true });
+      bindZoom();
       $('.kit-lb-x', lb).addEventListener('click', close);
       $('.prev', lb).addEventListener('click', () => go(idx() - 1, true)); $('.next', lb).addEventListener('click', () => go(idx() + 1, true));
       addEventListener('keydown', e => { if (lb.hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(idx() + 1, true); if (e.key === 'ArrowLeft') go(idx() - 1, true); });
       built = true;
     };
     const idx = () => Math.round(track.scrollLeft / track.clientWidth);
+    // double-tap (or double-click) a photo to zoom in on that spot, drag to look around, double-tap again to zoom out
+    let zi = null, zk = 1, zt = [0, 0], zo = [0, 0], zdrag = null, ztap = null;
+    const zDraw = () => { if (zi) zi.style.transform = zk > 1 ? `translate(${zt[0]}px,${zt[1]}px) scale(${zk})` : ''; };
+    const zClamp = () => { const w = zi.offsetWidth, h = zi.offsetHeight; zt[0] = Math.max(-(zk - 1) * (w - zo[0]), Math.min(zo[0] * (zk - 1), zt[0])); zt[1] = Math.max(-(zk - 1) * (h - zo[1]), Math.min(zo[1] * (zk - 1), zt[1])); };
+    const zOut = () => { if (!zi) return; zk = 1; zDraw(); zi = null; track.classList.remove('kit-zoomed'); };
+    const bindZoom = () => {
+      track.addEventListener('pointerdown', e => {
+        const im = e.target.closest('img'); if (!im) return;
+        zdrag = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: [...zt], moved: 0, im };
+        if (zi === im) { try { track.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } track.classList.add('kit-panning'); }
+      });
+      track.addEventListener('pointermove', e => {
+        const d = zdrag; if (!d || d.id !== e.pointerId) return;
+        d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y));
+        if (zi === d.im && zk > 1) { zt = [d.t0[0] + e.clientX - d.x, d.t0[1] + e.clientY - d.y]; zClamp(); zDraw(); }
+      });
+      const end = e => {
+        const d = zdrag; if (!d || d.id !== e.pointerId) return; zdrag = null; track.classList.remove('kit-panning');
+        if (e.type !== 'pointerup' || d.moved > 10) return;
+        const now = performance.now();
+        if (ztap && now - ztap.t < 330 && Math.hypot(e.clientX - ztap.x, e.clientY - ztap.y) < 40) {
+          ztap = null;
+          if (zi) { zOut(); return; }
+          const r = d.im.getBoundingClientRect(); zi = d.im; zk = 2.5; zt = [0, 0];
+          zo = [Math.max(0, Math.min(r.width, e.clientX - r.left)), Math.max(0, Math.min(r.height, e.clientY - r.top))];
+          zi.style.transformOrigin = `${zo[0]}px ${zo[1]}px`; track.classList.add('kit-zoomed'); zDraw();
+          return;
+        }
+        ztap = { t: now, x: e.clientX, y: e.clientY };
+      };
+      track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end);
+      track.addEventListener('scroll', () => { if (zi && track.children[idx()] && !track.children[idx()].contains(zi)) zOut(); }, { passive: true });
+    };
     const sharpen = i => [i, i + 1, i - 1, i + 2].forEach(k => {   // full-size photo for this slide and its neighbours, swapped in once decoded
       const f = track.children[k], im = f && f.querySelector('img[data-full]'); if (!im) return;
       const url = im.dataset.full; delete im.dataset.full; im.loading = 'eager';
       const pre = new Image(); pre.src = url; (pre.decode ? pre.decode() : Promise.resolve()).catch(() => {}).then(() => { im.src = url; });
     });
-    const go = (i, smooth) => { i = Math.max(0, Math.min(ALBUM.length - 1, i)); sharpen(i); track.scrollTo({ left: i * track.clientWidth, behavior: smooth && !reduce ? 'smooth' : 'auto' }); n.textContent = `${i + 1} / ${ALBUM.length}`; };
+    const go = (i, smooth) => { zOut(); i = Math.max(0, Math.min(ALBUM.length - 1, i)); sharpen(i); track.scrollTo({ left: i * track.clientWidth, behavior: smooth && !reduce ? 'smooth' : 'auto' }); n.textContent = `${i + 1} / ${ALBUM.length}`; };
     function open(name) { if (!built) build(); last = document.activeElement; lb.hidden = false; document.documentElement.style.overflow = 'hidden'; go(Math.max(0, ALBUM.indexOf(name)), false); $('.kit-lb-x', lb).focus(); }
-    function close() { lb.hidden = true; document.documentElement.style.overflow = ''; if (last) last.focus(); }
+    function close() { zOut(); lb.hidden = true; document.documentElement.style.overflow = ''; if (last) last.focus(); }
     return { open, close };
   })();
   const bindPhotos = (root = document) => $$('[data-photo]', root).forEach(f => {
@@ -291,7 +339,10 @@ window.Kit = (() => {
   .kit-lb-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
   .kit-lb-track::-webkit-scrollbar{display:none}
   .kit-lb-track figure{flex:0 0 100%;margin:0;scroll-snap-align:center;display:grid;place-items:center;padding:0 max(4vw,12px) calc(20px + env(safe-area-inset-bottom))}
-  .kit-lb-track img{max-width:100%;max-height:calc(100svh - 100px);object-fit:contain;box-shadow:0 30px 70px -20px #000}
+  .kit-lb-track img{max-width:100%;max-height:calc(100svh - 100px);object-fit:contain;box-shadow:0 30px 70px -20px #000;transition:transform .4s cubic-bezier(.2,.7,.2,1);cursor:zoom-in;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+  .kit-lb-track.kit-zoomed{overflow:hidden;touch-action:none}
+  .kit-lb-track.kit-zoomed img{cursor:grab;position:relative;z-index:2}
+  .kit-lb-track.kit-panning img{transition:none;cursor:grabbing}
   .kit-lb-nav{position:absolute;top:50%;width:54px;height:54px;margin-top:-27px;border-radius:50%;border:1px solid currentColor;background:rgba(0,0,0,.35);color:inherit;font:300 34px/1 system-ui;cursor:pointer}
   .kit-lb-nav.prev{left:max(2vw,10px)}.kit-lb-nav.next{right:max(2vw,10px)}
   @media (hover:none){.kit-lb-nav{display:none}}
@@ -321,5 +372,5 @@ window.Kit = (() => {
   };
 
   return { $, $$, esc, enc, IST, fmtTime, fmtDay, fmtShort, mapDir, reduce, fine, anim, G, ST, buzz, guest, img, SHORT, framed, mapFrame, split,
-    gcal, ics, share, countdown, flip, pad, music, bindMusic, startMusic, makeFx, playful, tilt, album, bindPhotos, ready, whenVisible, artFor, liveArt, playArt };
+    gcal, ics, share, countdown, flip, pad, music, bindMusic, startMusic, stopMusic, makeFx, playful, tilt, album, bindPhotos, ready, whenVisible, artFor, liveArt, playArt };
 })();
