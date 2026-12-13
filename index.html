@@ -60,10 +60,23 @@ setTimeout(done,9000);window.addEventListener('error',function(e){if(!e.target||
 <p class="hint" id="hint" aria-live="polite"></p>
 
 <div class="views" id="views" role="group" aria-label="Which page to look at">
-  <button type="button" data-v="left" aria-pressed="false">Left page</button><button type="button" data-v="both" aria-pressed="false">Both</button><button type="button" data-v="pop" aria-pressed="true">Pop-up</button>
+  <button type="button" data-v="left" aria-pressed="false">Left page</button><button type="button" data-v="both" aria-pressed="true">Both</button><button type="button" data-v="pop" aria-pressed="false">Pop-up</button>
 </div>
-<div class="zoom" id="zoom" role="group" aria-label="Zoom">
-  <button type="button" id="zIn" aria-label="Zoom in">+</button><button type="button" id="zOut" aria-label="Zoom out" disabled>−</button><button type="button" id="zReset" aria-label="Reset the view" hidden>⤺</button>
+<div class="zoom" id="zoom" role="group" aria-label="Zoom and turn the book">
+  <button type="button" id="zT" aria-label="Zoom and turn controls" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5M10.5 7.5v6M7.5 10.5h6"/></svg></button>
+  <button type="button" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <i class="z-sep" aria-hidden="true"></i>
+  <button type="button" id="rL" aria-label="Turn the book left"><svg viewBox="0 0 24 24"><path d="M3.5 4.5v5h5"/><path d="M4.2 14.5a8 8 0 1 0 1.7-8.3L3.5 9.5"/></svg></button>
+  <button type="button" id="rR" aria-label="Turn the book right"><svg viewBox="0 0 24 24"><path d="M20.5 4.5v5h-5"/><path d="M19.8 14.5a8 8 0 1 1-1.7-8.3l2.4 3.3"/></svg></button>
+  <button type="button" id="zReset" aria-label="Back to the normal view" hidden><svg viewBox="0 0 24 24"><path class="n1" d="M12 3.5l3 8.5H9z"/><path class="n2" d="M12 20.5l-3-8.5h6z"/><circle cx="12" cy="12" r="1.5"/></svg></button>
+  <span class="z-lvl" id="zLvl" aria-hidden="true"></span>
+</div>
+
+<div class="coach" id="coach" hidden>
+  <div class="co-i"><span class="co-ic pinch" aria-hidden="true"><i></i><i></i></span><b data-t="Pinch|Scroll">Pinch</b><small>to zoom in &amp; out</small></div>
+  <div class="co-i"><span class="co-ic twist" aria-hidden="true"><i></i><i></i></span><b data-t="Twist two fingers|Drag the table">Twist two fingers</b><small>to turn the book round</small></div>
+  <div class="co-i"><span class="co-ic swipe" aria-hidden="true"><i></i></span><b data-t="Drag a page|Drag a page">Drag a page</b><small>to turn it</small></div>
 </div>
 
 <aside class="panel" id="panel" aria-live="polite">

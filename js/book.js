@@ -838,19 +838,62 @@
   const buildMehndi = async o => {
     sky(o, 'night', '#14321f', '#6a8a3a');
     palace(o, { c1: '#3f7a3c', c2: '#1d3c22', trim: '#ecc96e' });
-    const HW = 420, HH = 560;
-    const [base, bg] = cvs(HW, HH), [pat, pg] = cvs(HW, HH), [shown, sg] = cvs(HW, HH);
-    const hand = g => { g.beginPath(); const cap = (x, y, w, l, a) => { g.save(); g.translate(x, y); g.rotate(a); g.roundRect(-w / 2, -l, w, l + w / 2, w / 2); g.restore(); };
-      g.roundRect(HW * .22, HH * .44, HW * .56, HH * .36, 70); cap(HW * .3, HH * .5, 58, HH * .26, -.12); cap(HW * .43, HH * .47, 60, HH * .32, -.03); cap(HW * .57, HH * .47, 60, HH * .3, .04); cap(HW * .7, HH * .5, 54, HH * .24, .14);
-      cap(HW * .24, HH * .7, 62, HH * .24, -1.05); g.roundRect(HW * .3, HH * .74, HW * .4, HH * .26, 30); };
-    bg.fillStyle = '#e3a882'; hand(bg); bg.fill(); bg.strokeStyle = 'rgba(140,70,40,.4)'; bg.lineWidth = 3; hand(bg); bg.stroke();
-    pg.save(); hand(pg); pg.clip(); pg.strokeStyle = '#7a2e10'; pg.fillStyle = '#7a2e10'; pg.lineWidth = 3;
-    if (ART.mehndiDark) pg.drawImage(ART.mehndiDark, HW * .25, HH * .46, HW * .5, HW * .5);
-    [[.3, .5, -.12], [.43, .47, -.03], [.57, .47, .04], [.7, .5, .14]].forEach(([x, y, a], i) => { pg.save(); pg.translate(HW * x, HH * y); pg.rotate(a); for (let k = 0; k < 4; k++) { pg.beginPath(); pg.moveTo(-26, -40 - k * 30); pg.lineTo(26, -40 - k * 30); pg.stroke(); pg.beginPath(); pg.arc(0, -55 - k * 30, 4, 0, 7); pg.fill(); } pg.beginPath(); pg.arc(0, -HH * (i === 1 ? .3 : .26) + 18, 22, 0, 7); pg.fill(); pg.restore(); });
-    for (let k = 0; k < 3; k++) { pg.beginPath(); pg.moveTo(HW * .32, HH * (.86 + k * .04)); pg.lineTo(HW * .68, HH * (.86 + k * .04)); pg.stroke(); }
-    pg.restore();
+    const HW = 420, HH = 560, HENNA = '#7a2a0e';
+    const [mask, mg] = cvs(HW, HH), [base, bg] = cvs(HW, HH), [pat, pg] = cvs(HW, HH), [bang, ng] = cvs(HW, HH), [shown, sg] = cvs(HW, HH);
+    // one hand, palm towards us: each finger a tapered shape with a round tip, a thumb, a soft palm and the wrist
+    const FING = [[163, 314, 166, 47, -.13], [213, 302, 190, 49, -.03], [262, 308, 174, 47, .07], [307, 328, 134, 41, .2]];   // x, y, length, width, lean
+    const THUMB = [156, 450, 150, 50, -.74];
+    const fingerPath = (g, len, w) => { const r = w * .41; g.beginPath(); g.moveTo(-w / 2, 30); g.lineTo(-r, -len + r); g.arc(0, -len + r, r, Math.PI, 0); g.lineTo(w / 2, 30); g.closePath(); };
+    const inFinger = (g, [x, y, len, w, a], f) => { g.save(); g.translate(x, y); g.rotate(a); f(len, w); g.restore(); };
+    [...FING, THUMB].forEach(F => inFinger(mg, F, (len, w) => { fingerPath(mg, len, w); mg.fill(); }));
+    mg.beginPath(); mg.moveTo(126, 306); mg.quadraticCurveTo(225, 272, 333, 318); mg.bezierCurveTo(342, 388, 328, 446, 297, 494); mg.lineTo(291, HH); mg.lineTo(165, HH); mg.lineTo(160, 498); mg.bezierCurveTo(128, 452, 116, 384, 126, 306); mg.fill();
+    mg.beginPath(); mg.ellipse(166, 424, 46, 72, -.42, 0, 7); mg.fill();   // the mound at the base of the thumb
+    const tint = (c, color) => { const [t, tg] = cvs(HW, HH); tg.drawImage(c, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = color; tg.fillRect(0, 0, HW, HH); return t; };
+    // skin: a darker rim, warm skin, light in the middle of the palm, soft creases
+    const rim = tint(mask, '#b06d47');
+    [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.1, -1.1], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1]].forEach(([dx, dy]) => bg.drawImage(rim, dx, dy));
+    bg.drawImage(tint(mask, '#ebb38a'), 0, 0);
+    bg.globalCompositeOperation = 'source-atop';
+    bg.fillStyle = radial(bg, 228, 396, 30, 300, [[0, 'rgba(255,236,214,.5)'], [.55, 'rgba(255,220,190,0)'], [1, 'rgba(120,48,20,.35)']]); bg.fillRect(0, 0, HW, HH);
+    bg.strokeStyle = 'rgba(150,80,50,.35)'; bg.lineWidth = 2; bg.lineCap = 'round';
+    FING.forEach(F => inFinger(bg, F, len => { [.36, .66].forEach(k => { bg.beginPath(); bg.moveTo(-13, -len * k); bg.quadraticCurveTo(0, -len * k + 4, 13, -len * k); bg.stroke(); }); }));
+    [[[150, 350], [230, 338], [322, 360]], [[146, 392], [214, 384], [300, 420]], [[200, 330], [196, 420], [226, 480]]].forEach(([p0, p1, p2]) => { bg.beginPath(); bg.moveTo(...p0); bg.quadraticCurveTo(...p1, ...p2); bg.stroke(); });
+    bg.globalCompositeOperation = 'source-over';
+    // the henna: dark tips, banded fingers with little vines, a mandala in the palm, a lattice and a wrist band
+    pg.fillStyle = HENNA; pg.strokeStyle = HENNA; pg.lineWidth = 2.6; pg.lineCap = 'round'; pg.lineJoin = 'round';
+    const dot = (x, y, r = 2.6) => { pg.beginPath(); pg.arc(x, y, r, 0, 7); pg.fill(); };
+    const leaf = (x, y, sx) => { pg.beginPath(); pg.moveTo(x, y); pg.quadraticCurveTo(x + sx * 10, y - 10, x + sx * 15, y - 3); pg.quadraticCurveTo(x + sx * 8, y + 3, x, y); pg.fill(); };
+    const fingerArt = (len, w, thumb) => {
+      const top = -len + w * .41;
+      pg.beginPath(); pg.moveTo(-w, top + w * .62); pg.quadraticCurveTo(0, top + w * .3, w, top + w * .62); pg.lineTo(w, top - w); pg.lineTo(-w, top - w); pg.fill();
+      [-.24, 0, .24].forEach(d => dot(d * w, top + w * .9, 2.4));
+      const b1 = top + w * 1.25, b2 = b1 + 13;
+      pg.beginPath(); pg.moveTo(-w, b1); pg.lineTo(w, b1); pg.moveTo(-w, b2); pg.lineTo(w, b2); pg.stroke();
+      pg.save(); pg.lineWidth = 1.5; pg.beginPath(); for (let x = -w; x < w; x += 7) { pg.moveTo(x, b1); pg.lineTo(x + 6, b2); } pg.stroke(); pg.restore();
+      for (let x = -w; x < w; x += 9) { pg.beginPath(); pg.arc(x + 4.5, b2 + 1, 4.5, 0, Math.PI); pg.stroke(); }
+      pg.beginPath(); pg.moveTo(0, b2 + 14); pg.lineTo(0, thumb ? -6 : 10); pg.stroke();
+      for (let y = b2 + 24; y < (thumb ? -10 : 6); y += 17) { leaf(0, y, -1); leaf(0, y + 8, 1); }
+    };
+    FING.forEach(F => inFinger(pg, F, (len, w) => fingerArt(len, w)));
+    inFinger(pg, THUMB, (len, w) => fingerArt(len, w, true));
+    const cx = 228, cy = 398;
+    if (ART.mehndiDark) pg.drawImage(ART.mehndiDark, cx - 82, cy - 82, 164, 164);
+    pg.beginPath(); pg.arc(cx, cy, 92, 0, 7); pg.stroke();
+    for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; dot(cx + Math.cos(a) * 102, cy + Math.sin(a) * 102, 3); }
+    for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283; pg.save(); pg.translate(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116); pg.rotate(a + Math.PI / 2); pg.beginPath(); pg.moveTo(0, 6); pg.quadraticCurveTo(-7, -2, 0, -10); pg.quadraticCurveTo(7, -2, 0, 6); pg.fill(); pg.restore(); }
+    pg.save(); pg.beginPath(); pg.rect(150, 466, 160, 34); pg.clip(); pg.lineWidth = 1.5; pg.beginPath();
+    for (let x = 130; x < 330; x += 12) { pg.moveTo(x, 466); pg.lineTo(x + 34, 500); pg.moveTo(x + 34, 466); pg.lineTo(x, 500); } pg.stroke(); pg.restore();
+    [[466, 0], [500, 1]].forEach(([y]) => { pg.beginPath(); pg.moveTo(150, y); pg.lineTo(312, y); pg.stroke(); });
+    for (let x = 160; x < 305; x += 11) dot(x, 507, 2.4);
+    pg.globalCompositeOperation = 'destination-in'; pg.drawImage(mask, 0, 0); pg.globalCompositeOperation = 'source-over';
+    // red and gold bangles on the wrist, always worn
+    [[520, '#b3203f'], [534, '#e2b44c'], [548, '#b3203f']].forEach(([y, c], i) => {
+      ng.save(); ng.beginPath(); ng.ellipse(228, y, 74, 10, 0, 0, Math.PI); ng.lineWidth = i === 1 ? 7 : 11; ng.strokeStyle = c; ng.stroke();
+      ng.lineWidth = 1.4; ng.strokeStyle = i === 1 ? '#fff3c4' : '#f2c14e'; ng.beginPath(); ng.ellipse(228, y - 1.5, 74, 10, 0, .15, Math.PI - .15); ng.stroke(); ng.restore();
+      if (i !== 1) for (let k = 1; k < 9; k++) { const t = k / 9 * Math.PI; ng.fillStyle = '#fff6dc'; ng.beginPath(); ng.arc(228 + Math.cos(t) * 74, y + Math.sin(t) * 10, 1.8, 0, 7); ng.fill(); }
+    });
     let reveal = 1;
-    const paint = () => { sg.clearRect(0, 0, HW, HH); sg.drawImage(base, 0, 0); sg.save(); sg.beginPath(); sg.arc(HW / 2, HH * .62, reveal * HH * .75, 0, 7); sg.clip(); sg.drawImage(pat, 0, 0); sg.restore(); };
+    const paint = () => { sg.clearRect(0, 0, HW, HH); sg.drawImage(base, 0, 0); sg.save(); sg.beginPath(); sg.arc(cx, HH * .62, reveal * HH * .78, 0, 7); sg.clip(); sg.globalAlpha = .93; sg.drawImage(pat, 0, 0); sg.restore(); sg.drawImage(bang, 0, 0); };
     paint();
     const tex = ctex(shown);
     const hm = mesh(new T.PlaneGeometry(.42, .56), new T.MeshStandardMaterial({ map: tex, alphaTest: .4, side: T.DoubleSide, roughness: .7 })); hm.position.y = .28;
@@ -1124,11 +1167,11 @@
   /* ================= camera ================= */
   const cam = { tx: .5, ty: .05, tz: .1, dist: 4, yaw: 0, pitch: 1.0 };
   const goal = { ...cam };
-  const user = { yaw: 0, pitch: 0 }; let idle = 0; const tiltO = { x: 0, y: 0 };
+  const user = { yaw: 0, pitch: 0 }, userG = { yaw: 0, pitch: 0 }; let idle = 0, spin = 0; const tiltO = { x: 0, y: 0 };   // the guest's own turn of the book, and its spin after a flick
   let rect = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   // Tall screens cannot show both pages at a readable size, so the guest picks one: the left page (the words),
   // both pages, or the pop-up on the right. While a page turns the camera pulls back to show the whole spread.
-  let phoneView = 'pop', turning = false, tall = false;
+  let phoneView = 'both', turning = false, tall = false;
   const narrow = () => tall;
   const frame = s => {
     let r, tx, ty, tz, pitch;
@@ -1163,10 +1206,11 @@
     document.body.classList.toggle('narrow', narrow());
     frame(view);
   };
-  let time = 0, camYaw = 0, camPitch = 1;
+  let time = 0, camYaw = 0, camPitch = 1, drift = 0;
   // zoom and pan sit on top of the framing: Z is what is shown, Zg where it is heading
-  const Z = { k: 1, x: 0, z: 0 }, Zg = { k: 1, x: 0, z: 0 }, ZMAX = 3.2;
+  const Z = { k: 1, x: 0, z: 0 }, Zg = { k: 1, x: 0, z: 0 }, ZMIN = .62, ZMAX = 3.2;
   const place = () => {
+    camYaw = cam.yaw + user.yaw + tiltO.x / Z.k + drift; camPitch = Math.max(.12, Math.min(1.48, cam.pitch + user.pitch + tiltO.y / Z.k));
     const tx = cam.tx + Z.x, tz = cam.tz + Z.z, d = cam.dist / Z.k;
     camera.position.set(tx + d * Math.sin(camYaw) * Math.cos(camPitch), cam.ty + d * Math.sin(camPitch), tz + d * Math.cos(camYaw) * Math.cos(camPitch));
     camera.lookAt(tx, cam.ty, tz); camera.updateMatrixWorld();
@@ -1175,30 +1219,37 @@
     const k = 1 - Math.exp(-dt * 3), kz = 1 - Math.exp(-dt * 9);
     ['tx', 'ty', 'tz', 'dist', 'pitch', 'yaw'].forEach(p => { cam[p] += (goal[p] - cam[p]) * k; });
     ['k', 'x', 'z'].forEach(p => { Z[p] += (Zg[p] - Z[p]) * kz; });
-    idle += dt; if (idle > 3 && !ptr) { const d = 1 - Math.min(1, dt * 1.5); user.yaw *= d; user.pitch *= d; }
-    const drift = view === 0 ? Math.sin(time * .3) * .14 : Math.sin(time * .2) * .03 / Z.k;
-    camYaw = cam.yaw + user.yaw + tiltO.x / Z.k + drift; camPitch = Math.max(.2, Math.min(1.35, cam.pitch + user.pitch + tiltO.y / Z.k));
+    if (spin && !ptr && !pinch) { userG.yaw += spin * dt; spin *= Math.exp(-dt * 2.6); if (Math.abs(spin) < .03) spin = 0; }
+    idle += dt; if (view === 0 && idle > 3 && !ptr) { const d = 1 - Math.min(1, dt * 1.5); userG.yaw *= d; userG.pitch *= d; spin = 0; }   // the cover drifts back to face the guest
+    user.yaw += (userG.yaw - user.yaw) * kz; user.pitch += (userG.pitch - user.pitch) * kz;
+    drift = view === 0 ? Math.sin(time * .3) * .14 : Math.sin(time * .2) * .03 / Z.k;
     place();
   };
 
   /* ================= turning pages ================= */
   let tipShown = false;
+  // the first time the book is open: a small card showing how to zoom, turn the book round and turn a page
+  const coach = () => {
+    let seen = false; try { seen = !!sessionStorage.getItem('bk-coach'); sessionStorage.setItem('bk-coach', 1); } catch (e) { /* private mode */ }
+    if (seen || cur < 1 || reduce) return;
+    const c = $('#coach'), fine = !matchMedia('(pointer:coarse)').matches;
+    $$('b[data-t]', c).forEach(b => { b.textContent = b.dataset.t.split('|')[fine ? 1 : 0]; });
+    c.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('show')));
+    const hide = () => { c.classList.remove('show'); setTimeout(() => { c.hidden = true; }, 600); removeEventListener('pointerdown', hide, true); };
+    addEventListener('pointerdown', hide, true); setTimeout(hide, 6500);
+  };
   const arrive = s => {
     const o = popups[s];
     if (o && o.fireAt) { fireLight.position.copy(popWorld(o, o.fireAt[0], o.fireAt[1] + .15, o.fireAt[2])); fireOn = .5; } else fireOn = 0;
     if (s === 7) setTimeout(() => { if (cur === 7) fireworks(o, 5); }, 1300);
     if (s === NS - 1) setTimeout(() => { if (cur === NS - 1) fireworks(o, 4); }, 1500);
-    if (s >= 1 && !tipShown) {
-      tipShown = true;
-      setTimeout(() => { if (cur >= 1 && !busy) showHint('Tip: drag a page with your finger to turn it'); }, 7000);
-      setTimeout(() => { if (cur >= 1 && !busy && Zg.k < 1.05) showHint(matchMedia('(pointer:coarse)').matches ? 'Tip: pinch or double-tap to zoom in' : 'Tip: scroll or double-click to zoom in'); }, 16000);
-    }
+    if (s >= 1 && !tipShown) { tipShown = true; setTimeout(coach, 1200); }
   };
   const go = async to => {
     to = Math.max(0, Math.min(NS - 1, to)); if (busy || to === cur) return; busy = true;
     const dir = Math.sign(to - cur), steps = Math.abs(to - cur), dur = steps > 1 ? .6 : 1.15;
     skim = steps > 1 ? to : -1;
-    view = to; turning = true; resetZoom(); setPanel(to); layout();
+    view = to; turning = true; resetView(); setPanel(to); layout();
     $('#hint').classList.remove('show');
     await ensurePop(to);
     while (cur !== to) {
@@ -1231,65 +1282,90 @@
   const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   const groundAt = (x, y) => { setRay(x, y); ground.constant = -cam.ty; const v = new T.Vector3(); return ray.ray.intersectPlane(ground, v) ? v : null; };
 
-  /* ---------- zoom ---------- */
-  const zoomed = () => Zg.k > 1.04 || Math.abs(Zg.x) > .02 || Math.abs(Zg.z) > .02;
+  /* ---------- zoom, turn and move the view ---------- */
+  const panning = () => Zg.k > 1.04;   // zoomed in: one finger moves around the page
+  const changed = () => Math.abs(Zg.k - 1) > .03 || Math.abs(Zg.x) > .02 || Math.abs(Zg.z) > .02 || Math.abs(userG.yaw) > .04 || Math.abs(userG.pitch) > .04 || !!spin;
   const clampPan = () => [Z, Zg].forEach(o => { o.x = Math.max(-1.12 - goal.tx, Math.min(1.12 - goal.tx, o.x)); o.z = Math.max(-.72 - goal.tz, Math.min(.72 - goal.tz, o.z)); });
+  const clampPitch = p => Math.max(.12 - goal.pitch, Math.min(1.48 - goal.pitch, p));
+  const ui = { out: null, in: null, reset: null, cur: null }, needle = $('#zReset svg');
   const zoomUI = () => {
-    $('#zOut').disabled = Zg.k <= 1.01; $('#zIn').disabled = Zg.k >= ZMAX - .01; $('#zReset').hidden = !zoomed();
-    canvas.style.cursor = zoomed() ? 'move' : '';
+    const o = Zg.k <= ZMIN + .01, i = Zg.k >= ZMAX - .01, r = changed(), c = panning() ? 'move' : '';
+    if (o !== ui.out) $('#zOut').disabled = ui.out = o;
+    if (i !== ui.in) $('#zIn').disabled = ui.in = i;
+    if (r !== ui.reset) { ui.reset = r; $('#zReset').hidden = !r; }
+    if (c !== ui.cur) canvas.style.cursor = ui.cur = c;
+    if (r) needle.style.transform = `rotate(${user.yaw}rad)`;   // the little compass shows how far the book is turned
   };
+  let lvlT = 0;
+  const showLevel = () => { const l = $('#zLvl'); l.textContent = (Math.round(Zg.k * 10) / 10) + '×'; l.classList.add('show'); clearTimeout(lvlT); lvlT = setTimeout(() => l.classList.remove('show'), 900); };
   const resetZoom = () => { Object.assign(Zg, { k: 1, x: 0, z: 0 }); zoomUI(); };
+  const resetView = () => { user.yaw = Math.atan2(Math.sin(user.yaw), Math.cos(user.yaw)); Object.assign(userG, { yaw: 0, pitch: 0 }); spin = 0; resetZoom(); };   // the shortest way back
   // keep the point under (x, y) still while the zoom changes; smooth = glide there, otherwise jump (fingers)
   const zoomAt = (x, y, k, smooth) => {
     const was = { ...Z };
     Object.assign(Z, Zg); place(); const a = groundAt(x, y);
-    Z.k = Zg.k = Math.max(1, Math.min(ZMAX, k)); place(); const h = groundAt(x, y);
+    Z.k = Zg.k = Math.max(ZMIN, Math.min(ZMAX, k)); place(); const h = groundAt(x, y);
     if (a && h) { Zg.x = Z.x += a.x - h.x; Zg.z = Z.z += a.z - h.z; }
     if (Zg.k <= 1.001) Zg.x = Zg.z = 0;
-    clampPan(); if (smooth) Object.assign(Z, was); place(); zoomUI(); idle = 0;
+    clampPan(); if (smooth) Object.assign(Z, was); place(); zoomUI(); showLevel(); idle = 0;
   };
   const zoomTo = (x, y, k) => {   // double-tap: bring that spot to the middle and zoom in on it
     Object.assign(Z, Zg); place(); const a = groundAt(x, y); const was = { ...Z };
-    if (a) { Zg.x = a.x - goal.tx; Zg.z = a.z - goal.tz; } Zg.k = k; clampPan(); Object.assign(Z, was); zoomUI();
+    if (a) { Zg.x = a.x - goal.tx; Zg.z = a.z - goal.tz; } Zg.k = k; clampPan(); Object.assign(Z, was); zoomUI(); showLevel();
   };
+  const turnBy = a => { userG.yaw += a; spin = 0; idle = 0; zoomUI(); K.buzz(6); };
   const mid = () => [rect.x + rect.w / 2, rect.y + rect.h / 2];
   $('#zIn').addEventListener('click', () => { if (cur) zoomAt(...mid(), Zg.k * 1.45, true); });
   $('#zOut').addEventListener('click', () => { if (cur) zoomAt(...mid(), Zg.k / 1.45, true); });
-  $('#zReset').addEventListener('click', resetZoom);
+  $('#rL').addEventListener('click', () => { if (cur) turnBy(-Math.PI / 4); });
+  $('#rR').addEventListener('click', () => { if (cur) turnBy(Math.PI / 4); });
+  $('#zReset').addEventListener('click', resetView);
+  // phones: the controls fold into one button in the row under the book, so they never cover the pop-up
+  const zoomBox = $('#zoom'); let foldT = 0;
+  const fold = open => { zoomBox.classList.toggle('open', open); $('#zT').setAttribute('aria-expanded', open); clearTimeout(foldT); if (open) foldT = setTimeout(() => fold(false), 6000); };
+  $('#zT').addEventListener('click', () => fold(!zoomBox.classList.contains('open')));
+  zoomBox.addEventListener('click', e => { if (e.target.closest('button') && e.target.closest('button').id !== 'zT' && zoomBox.classList.contains('open')) fold(true); });   // still in use: stay open
+  canvas.addEventListener('pointerdown', () => { if (zoomBox.classList.contains('open')) fold(false); });
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); if (cur === 0 || busy) return;
     const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
     zoomAt(e.clientX, e.clientY, Zg.k * Math.exp(-dy * (e.ctrlKey ? .01 : .0016)), !e.ctrlKey);
   }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());   // right-drag turns the book
+  ['gesturestart', 'gesturechange'].forEach(t => canvas.addEventListener(t, e => e.preventDefault()));   // Safari: our pinch, not the page's
   // left page / both / pop-up, on tall screens
   const views = $('#views');
   views.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.dataset.v === phoneView) return;
     phoneView = b.dataset.v; $$('button', views).forEach(x => x.setAttribute('aria-pressed', x === b));
-    resetZoom(); user.yaw = user.pitch = 0; frame(view); K.buzz(8);
+    resetView(); frame(view); K.buzz(8);
   });
 
   /* ---------- fingers and mouse ---------- */
   const fingers = new Map();
   let ptr = null, pinch = null, lastTap = null;
+  // two fingers: pinch to zoom, twist to turn the book, move together to slide it
   const startPinch = () => {
-    const P = ptr; ptr = null;
-    if (P) { if (P.started) finishDrag(P, false); else if (P.mode === 'orbit') { user.yaw = P.yaw; user.pitch = P.pitch; } }
+    const P = ptr; ptr = null; spin = 0;
+    if (P && P.started) finishDrag(P, false);
     const [a, b] = [...fingers.values()];
-    Object.assign(Z, Zg); place();
-    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: Zg.k, anchor: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2) };
+    Object.assign(Z, Zg); user.yaw = userG.yaw; place();
+    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: Zg.k, a0: Math.atan2(b.y - a.y, b.x - a.x), yaw0: user.yaw, rot: false, anchor: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2) };
   };
   canvas.addEventListener('pointerdown', e => {
+    if (e.isPrimary) { fingers.clear(); pinch = null; }   // a first finger: forget any touch whose lift was missed
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } idle = 0; AC();
-    if (fingers.size === 2 && cur > 0 && !busy) { startPinch(); return; }
+    if (fingers.size === 2 && cur > 0) { startPinch(); return; }
     if (ptr || pinch || fingers.size > 1) return;
-    const P = ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), yaw: user.yaw, pitch: user.pitch, moved: 0, mode: 'orbit', hist: [[e.clientX, performance.now()]] };
-    if (busy) return;
+    const now = performance.now();
+    const P = ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: now, lt: now, vel: 0, moved: 0, mode: 'orbit', hist: [[e.clientX, now]], flip: Math.cos(camYaw) < 0 ? -1 : 1 };
+    spin = 0; userG.yaw = user.yaw; userG.pitch = user.pitch;   // a touch stops the book where it is
+    if (busy || e.button === 2) return;
     const o = popups[cur];
     if (o && o.g.visible) { const hit = castAt(e.clientX, e.clientY, o.taps).find(h => h.object.userData.tap); if (hit) { P.mode = 'tap'; P.hit = hit; return; } }
     if (cur === 0) { if (castAt(e.clientX, e.clientY, [coverG]).length) { P.mode = 'pageF'; P.j = 0; } return; }
-    if (zoomed()) { P.mode = 'pan'; Object.assign(Z, Zg); place(); P.anchor = groundAt(e.clientX, e.clientY); return; }
+    if (panning()) { P.mode = 'pan'; Object.assign(Z, Zg); place(); P.anchor = groundAt(e.clientX, e.clientY); return; }
     const Rm = cur < NL ? leaves[cur].f : null, Lm = cur >= 2 ? leaves[cur - 1].b : cb;
     const hit = castAt(e.clientX, e.clientY, [Rm, Lm].filter(Boolean))[0];
     if (hit) { P.hitUV = hit.uv; if (hit.object === Rm) { P.mode = 'pageF'; P.j = cur; } else { P.mode = 'pageB'; P.j = cur - 1; } }
@@ -1298,17 +1374,21 @@
     const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
     if (pinch) {
       if (fingers.size < 2) return;
-      const [a, b] = [...fingers.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      Z.k = Zg.k = Math.max(1, Math.min(ZMAX, pinch.k0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0)); Z.x = Zg.x; Z.z = Zg.z; place();
+      const [a, b] = [...fingers.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x);
+      let da = ang - pinch.a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (!pinch.rot && Math.abs(da) > .14) { pinch.rot = true; pinch.a0 = ang; da = 0; }   // a small wobble while pinching is not a twist
+      if (pinch.rot) user.yaw = userG.yaw = pinch.yaw0 + da;
+      Z.k = Zg.k = Math.max(ZMIN, Math.min(ZMAX, pinch.k0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0)); Z.x = Zg.x; Z.z = Zg.z; place();
       const h = groundAt(mx, my); if (h && pinch.anchor) { Zg.x = Z.x += pinch.anchor.x - h.x; Zg.z = Z.z += pinch.anchor.z - h.z; clampPan(); place(); }
-      zoomUI(); idle = 0; return;
+      zoomUI(); showLevel(); idle = 0; return;
     }
     const P = ptr;
-    if (!P) { if (e.pointerType !== 'mouse' || busy || zoomed()) return; const o = popups[cur]; let c = cur === 0 ? 'pointer' : 'grab'; if (o && o.g.visible && castAt(e.clientX, e.clientY, o.taps).length) c = 'pointer'; canvas.style.cursor = c; return; }
+    if (!P) { if (e.pointerType !== 'mouse' || busy || panning()) return; const o = popups[cur]; let c = cur === 0 ? 'pointer' : 'grab'; if (o && o.g.visible && castAt(e.clientX, e.clientY, o.taps).length) c = 'pointer'; canvas.style.cursor = c; return; }
     if (e.pointerId !== P.id) return;
-    const dx = e.clientX - P.x, dy = e.clientY - P.y, now = performance.now(); P.moved = Math.max(P.moved, Math.hypot(dx, dy)); P.hist.push([e.clientX, now]); if (P.hist.length > 8) P.hist.shift();
-    if (P.mode === 'tap' && P.moved > 10) {   // a drag that starts on a pop-up looks around (or moves around, when zoomed in)
-      if (zoomed()) { P.mode = 'pan'; Object.assign(Z, Zg); place(); P.anchor = groundAt(P.x, P.y); } else P.mode = 'orbit';
+    const rx = e.clientX - P.x, dy = e.clientY - P.y, now = performance.now(); P.moved = Math.max(P.moved, Math.hypot(rx, dy)); P.hist.push([e.clientX, now]); if (P.hist.length > 8) P.hist.shift();
+    const dx = rx * P.flip;   // with the book turned round, "forward" is the other way across the screen
+    if (P.mode === 'tap' && P.moved > 10) {   // a drag that starts on a pop-up turns the book round (or moves around, when zoomed in)
+      if (panning()) { P.mode = 'pan'; Object.assign(Z, Zg); place(); P.anchor = groundAt(P.x, P.y); } else P.mode = 'orbit';
     }
     if (P.mode === 'pan') {
       if (P.moved < 4 || !P.anchor) return;
@@ -1331,7 +1411,12 @@
       const u = P.mode === 'pageF' ? clamp01(-dx / (P.px * 1.5)) : clamp01(1 - dx / (P.px * 1.5));
       P.u = u; setLeaf(P.j, u * Math.PI); return;
     }
-    if (P.mode === 'orbit' && P.moved > 6) { user.yaw = Math.max(-.75, Math.min(.75, P.yaw - dx * .005)); user.pitch = Math.max(-.4, Math.min(.5, P.pitch + dy * .004)); idle = 0; }
+    if (P.mode === 'orbit' && P.moved > 6) {   // drag the table to turn the book all the way round, or up and down to tilt it
+      const rs = Math.PI / Math.min(Math.max(innerWidth, 320), 760), fx = e.clientX - P.lx, fy = e.clientY - P.ly, dtm = Math.max(8, now - P.lt);
+      P.lx = e.clientX; P.ly = e.clientY; P.lt = now;
+      user.yaw = userG.yaw = user.yaw - fx * rs; user.pitch = userG.pitch = clampPitch(user.pitch + fy * rs * .7);
+      P.vel = P.vel * .5 + (-fx * rs / dtm * 1000) * .5; idle = 0; zoomUI();
+    }
   });
   const finishDrag = async (P, done) => {
     const fwd = P.mode === 'pageF', j = P.j, from = P.u * Math.PI, to = done === fwd ? Math.PI : 0;
@@ -1348,10 +1433,9 @@
     if (pinch) { if (fingers.size < 2) { pinch = null; zoomUI(); } return; }
     const P = ptr; if (!P || e.pointerId !== P.id) return; ptr = null;
     const now = performance.now();
-    if (P.started) { const h0 = P.hist.find(h => now - h[1] < 140) || P.hist[0], vx = (e.clientX - h0[0]) / Math.max(16, now - h0[1]); finishDrag(P, P.mode === 'pageF' ? (P.u > .4 || vx < -.4) : (P.u < .6 || vx > .4)); return; }
-    if (P.moved > 8) {
-      const dx = e.clientX - P.x, dt = now - P.t;
-      if (P.mode === 'orbit' && P.moved > 60 && dt < 450 && Math.abs(dx) > Math.abs(e.clientY - P.y) * 1.4 && cur > 0) { user.yaw = P.yaw; user.pitch = P.pitch; go(cur + (dx < 0 ? 1 : -1)); }
+    if (P.started) { const h0 = P.hist.find(h => now - h[1] < 140) || P.hist[0], vx = (e.clientX - h0[0]) * P.flip / Math.max(16, now - h0[1]); finishDrag(P, P.mode === 'pageF' ? (P.u > .4 || vx < -.4) : (P.u < .6 || vx > .4)); return; }
+    if (P.moved > 8) {   // a flick of the table keeps the book spinning for a moment
+      if (P.mode === 'orbit' && now - P.lt < 90 && Math.abs(P.vel) > .5) spin = Math.max(-7, Math.min(7, P.vel));
       return;
     }
     if (P.mode === 'tap') { K.buzz(12); P.hit.object.userData.tap(P.hit); return; }
@@ -1360,10 +1444,10 @@
     // a second tap on the same spot zooms in there (or back out)
     const at = e.timeStamp || now;   // when the finger lifted, even if this frame was slow to get to it
     if (lastTap && at - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 36) {
-      lastTap = null; if (zoomed()) resetZoom(); else zoomTo(e.clientX, e.clientY, 2.3); K.buzz(8); return;
+      lastTap = null; if (changed()) resetView(); else zoomTo(e.clientX, e.clientY, 2.3); K.buzz(8); return;
     }
     const tap = lastTap = { t: at, x: e.clientX, y: e.clientY };
-    if (!zoomed() && (P.mode === 'pageF' || P.mode === 'pageB') && P.hitUV && P.hitUV.x > .72) { const d = P.mode === 'pageF' ? 1 : -1; setTimeout(() => { if (lastTap === tap) go(cur + d); }, 350); return; }
+    if (!panning() && (P.mode === 'pageF' || P.mode === 'pageB') && P.hitUV && P.hitUV.x > .72) { const d = P.mode === 'pageF' ? 1 : -1; setTimeout(() => { if (lastTap === tap) go(cur + d); }, 350); return; }
     FX.pop(e.clientX, e.clientY, 10);
   };
   canvas.addEventListener('pointerup', up);
@@ -1390,7 +1474,7 @@
     if (now - last < 11) return;   // 120 Hz screens: draw every other refresh
     lbEl = lbEl || $('.kit-lb'); if (lbEl && !lbEl.hidden) { last = now; return; }   // the photo album covers the book: no need to draw it
     const dt = Math.min(.1, (now - last) / 1000); last = now; time += dt;
-    applyCam(dt);
+    applyCam(dt); if (cur) zoomUI();
     popups.forEach(o => { if (!o) return; if (o.open > 0 || o.g.visible) springPop(o, dt); if (o.g.visible) { if (o.tick && o.open > .2) o.tick(time, dt); tickMarks(o, time, dt); } });
     fires.forEach(f => f.userData.tick(time));
     flames.forEach(({ f, gw, s, ph }) => { const k = 1 + .12 * Math.sin(time * 13 + ph) + .07 * Math.sin(time * 29 + ph * 2); f.scale.set(.03 * s * (2 - k), .07 * s * k, 1); f.material.rotation = .06 * Math.sin(time * 7 + ph); gw.material.opacity = .45 + .12 * k; });
@@ -1455,5 +1539,5 @@
     setTimeout(pump, 1500);
   })();
   window.__startIntro = () => {};
-  if (DEBUG) window.__bk = { popups, camera, go, gl, FWK, setLeaf, turnState, showState, Q, Z, Zg, cam, goal, get rect() { return rect; }, get view() { return phoneView; }, get cur() { return cur; }, get busy() { return busy; } };
+  if (DEBUG) window.__bk = { popups, camera, go, gl, FWK, setLeaf, turnState, showState, Q, Z, Zg, cam, goal, user, userG, get spin() { return spin; }, get rect() { return rect; }, get view() { return phoneView; }, get cur() { return cur; }, get busy() { return busy; } };
 })();
