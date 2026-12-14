@@ -102,8 +102,10 @@
 
   /* ================= renderer, scene, light ================= */
   const isPhone = Math.min(innerWidth, innerHeight) < 600;
-  const budget = isPhone ? 1.15e6 : 2.6e6;   // drawn pixels per frame
-  const Q = { dpr: Math.max(1, Math.min(devicePixelRatio || 1, isPhone ? 1.5 : 2, Math.sqrt(budget / (innerWidth * innerHeight)))), post: true };
+  // Draw at the screen's own sharpness (up to 2.5x on phones, 2x on computers) within a pixel budget;
+  // if a device can't keep up, adapt() below gives up other things before it gives up sharpness.
+  const budget = isPhone ? 2.4e6 : 5.6e6;   // drawn pixels per frame
+  const Q = { dpr: Math.max(1, Math.min(devicePixelRatio || 1, isPhone ? 2.5 : 2, Math.sqrt(budget / (innerWidth * innerHeight)))), post: true };
   gl.setPixelRatio(Q.dpr);
   gl.outputColorSpace = T.SRGBColorSpace;
   gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.1;
@@ -111,7 +113,7 @@
   const scene = new T.Scene();
   scene.fog = new T.Fog('#13060a', 6.5, 16);
   const camera = new T.PerspectiveCamera(30, 1, .05, 60);
-  const MAXANI = Math.min(8, gl.capabilities.getMaxAnisotropy());
+  const MAXANI = Math.min(16, gl.capabilities.getMaxAnisotropy());   // pages seen at a slant stay crisp
 
   /* ---------- small helpers ---------- */
   const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -163,13 +165,13 @@
     const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
     const mat = (fs, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false });
     const bright = mat(`uniform sampler2D t; uniform float th; varying vec2 vUv;
-      void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(th, th + .8, l), 1.); }`, { t: { value: null }, th: { value: hdr ? .95 : .78 } });
+      void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(th, th + .8, l), 1.); }`, { t: { value: null }, th: { value: hdr ? 1.15 : .86 } });
     const blur = mat(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv;
       void main(){ vec3 c = texture2D(t, vUv).rgb * .227027;
         c += (texture2D(t, vUv + d * 1.3846).rgb + texture2D(t, vUv - d * 1.3846).rgb) * .316216;
         c += (texture2D(t, vUv + d * 3.2308).rgb + texture2D(t, vUv - d * 3.2308).rgb) * .070270;
         gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, d: { value: new T.Vector2() } });
-    const comp = mat(`uniform sampler2D t, b1, b2; uniform float k, ex, tm; varying vec2 vUv;
+    const comp = mat(`uniform sampler2D t, b1, b2; uniform float k, ex, tm, sharp; uniform vec2 px; varying vec2 vUv;
       vec3 rrt(vec3 v){ vec3 a = v * (v + .0245786) - .000090537; vec3 b = v * (.983729 * v + .4329510) + .238081; return a / b; }
       vec3 aces(vec3 c){
         const mat3 i = mat3(vec3(.59719, .07600, .02840), vec3(.35458, .90834, .13383), vec3(.04823, .01566, .83777));
@@ -177,18 +179,22 @@
         c *= ex / .6; c = o * rrt(i * c); return clamp(c, 0., 1.); }
       float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
-        vec3 c = texture2D(t, vUv).rgb + (texture2D(b1, vUv).rgb * .55 + texture2D(b2, vUv).rgb * .95) * k;
+        vec3 c = texture2D(t, vUv).rgb;
+        vec3 n1 = texture2D(t, vUv + vec2(px.x, 0.)).rgb, n2 = texture2D(t, vUv - vec2(px.x, 0.)).rgb, n3 = texture2D(t, vUv + vec2(0., px.y)).rgb, n4 = texture2D(t, vUv - vec2(0., px.y)).rgb;
+        vec3 lo = min(c, min(min(n1, n2), min(n3, n4))), hi = max(c, max(max(n1, n2), max(n3, n4)));
+        c = clamp(c + (c * 4. - n1 - n2 - n3 - n4) * sharp, lo, hi);   // crisper edges and print, never a halo
+        c += (texture2D(b1, vUv).rgb * .45 + texture2D(b2, vUv).rgb * .8) * k;
         vec2 q = vUv - .5; c *= 1. - .7 * dot(q, q);
         c = aces(c);
         c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
-        c += (hs(vUv * 937. + tm) - .5) * (2.5 / 255.);
-        gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, b1: { value: null }, b2: { value: null }, k: { value: hdr ? 1 : .8 }, ex: { value: 1.1 }, tm: { value: 0 } });
+        c += (hs(vUv * 937. + tm) - .5) * (1.2 / 255.);
+        gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, b1: { value: null }, b2: { value: null }, k: { value: hdr ? 1 : .8 }, ex: { value: 1.1 }, tm: { value: 0 }, sharp: { value: .22 }, px: { value: new T.Vector2(1, 1) } });
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2), bright); quad.frustumCulled = false;
     const qs = new T.Scene(); qs.add(quad); const oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const pass = (m, target) => { quad.material = m; gl.setRenderTarget(target); gl.render(qs, oc); };
     const bl = (src, dst, dx, dy) => { blur.uniforms.t.value = src.texture; blur.uniforms.d.value.set(dx, dy); pass(blur, dst); };
     return {
-      setSize(W, H) { main.setSize(W, H); A.forEach(r => r.setSize(Math.max(1, W >> 2), Math.max(1, H >> 2))); B.forEach(r => r.setSize(Math.max(1, W >> 3), Math.max(1, H >> 3))); },
+      setSize(W, H) { main.setSize(W, H); comp.uniforms.px.value.set(1 / W, 1 / H); A.forEach(r => r.setSize(Math.max(1, W >> 2), Math.max(1, H >> 2))); B.forEach(r => r.setSize(Math.max(1, W >> 3), Math.max(1, H >> 3))); },
       noMSAA() { main.samples = 0; main.dispose(); },
       render(time, bloom) {
         gl.setRenderTarget(main); gl.render(scene, camera);
@@ -438,7 +444,7 @@
   const domePath = (g, x0, x1, base, sh, top) => { const cx = (x0 + x1) / 2, w = x1 - x0, hh = sh - top;
     g.moveTo(x0, base); g.lineTo(x0, sh); g.bezierCurveTo(x0, sh - hh * .62, cx - w * .2, top + hh * .2, cx, top); g.bezierCurveTo(cx + w * .2, top + hh * .2, x1, sh - hh * .62, x1, sh); g.lineTo(x1, base); g.closePath(); };
   const heartPath = (g, x, y, s) => { g.moveTo(x, y + s * .9); g.bezierCurveTo(x - s * .25, y + s * .65, x - s, y + s * .3, x - s, y - s * .25); g.bezierCurveTo(x - s, y - s * .8, x - s * .35, y - s * 1.05, x, y - s * .55); g.bezierCurveTo(x + s * .35, y - s * 1.05, x + s, y - s * .8, x + s, y - s * .25); g.bezierCurveTo(x + s, y + s * .3, x + s * .25, y + s * .65, x, y + s * .9); };
-  const SKW = 1000, SKH = 920, SCN = isPhone ? .6 : .8;
+  const SKW = 1000, SKH = 920, SCN = isPhone ? .85 : 1.2;
   const skyPanel = (kind, c1, c2) => {
     const [c, g] = cvsK(SKW, SKH, SCN), [ec, eg] = cvsK(SKW, SKH, SCN / 2), R = rng(kind.length * 31 + 7);
     eg.fillStyle = '#000'; eg.fillRect(0, 0, SKW, SKH);
@@ -516,7 +522,7 @@
   };
 
   /* ================= page textures ================= */
-  const PW = 720, PH = 1008, RES = isPhone ? 1.15 : 1.35;
+  const PW = 720, PH = 1008, RES = isPhone ? 1.4 : 1.8;
   const F = { caps: 'Cinzel, Georgia, serif', serif: '"Cormorant Garamond", Georgia, serif', script: '"Great Vibes", cursive', deva: 'Sahitya, "Noto Serif Devanagari", serif', devaD: 'Eczar, Sahitya, serif', guj: '"Noto Serif Gujarati", serif' };
   const txt = (g, s, x, y, font, color, align = 'center', ls = 0) => { g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic'; if (ls && 'letterSpacing' in g) g.letterSpacing = ls + 'px'; g.fillText(s, x, y); if ('letterSpacing' in g) g.letterSpacing = '0px'; };
   const wrap = (g, s, x, y, maxW, lh, font, color, align = 'center') => {
@@ -839,7 +845,8 @@
     sky(o, 'night', '#14321f', '#6a8a3a');
     palace(o, { c1: '#3f7a3c', c2: '#1d3c22', trim: '#ecc96e' });
     const HW = 420, HH = 560, HENNA = '#7a2a0e';
-    const [mask, mg] = cvs(HW, HH), [base, bg] = cvs(HW, HH), [pat, pg] = cvs(HW, HH), [bang, ng] = cvs(HW, HH), [shown, sg] = cvs(HW, HH);
+    const HK = isPhone ? 1.5 : 2, C2 = () => cvsK(HW, HH, HK);   // drawn in 420x560 units at HK x the pixels
+    const [mask, mg] = C2(), [base, bg] = C2(), [pat, pg] = C2(), [bang, ng] = C2(), [shown, sg] = C2();
     // one hand, palm towards us: each finger a tapered shape with a round tip, a thumb, a soft palm and the wrist
     const FING = [[163, 314, 166, 47, -.13], [213, 302, 190, 49, -.03], [262, 308, 174, 47, .07], [307, 328, 134, 41, .2]];   // x, y, length, width, lean
     const THUMB = [156, 450, 150, 50, -.74];
@@ -848,11 +855,11 @@
     [...FING, THUMB].forEach(F => inFinger(mg, F, (len, w) => { fingerPath(mg, len, w); mg.fill(); }));
     mg.beginPath(); mg.moveTo(126, 306); mg.quadraticCurveTo(225, 272, 333, 318); mg.bezierCurveTo(342, 388, 328, 446, 297, 494); mg.lineTo(291, HH); mg.lineTo(165, HH); mg.lineTo(160, 498); mg.bezierCurveTo(128, 452, 116, 384, 126, 306); mg.fill();
     mg.beginPath(); mg.ellipse(166, 424, 46, 72, -.42, 0, 7); mg.fill();   // the mound at the base of the thumb
-    const tint = (c, color) => { const [t, tg] = cvs(HW, HH); tg.drawImage(c, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = color; tg.fillRect(0, 0, HW, HH); return t; };
+    const tint = (c, color) => { const [t, tg] = C2(); tg.drawImage(c, 0, 0, HW, HH); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = color; tg.fillRect(0, 0, HW, HH); return t; };
     // skin: a darker rim, warm skin, light in the middle of the palm, soft creases
     const rim = tint(mask, '#b06d47');
-    [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.1, -1.1], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1]].forEach(([dx, dy]) => bg.drawImage(rim, dx, dy));
-    bg.drawImage(tint(mask, '#ebb38a'), 0, 0);
+    [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.1, -1.1], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1]].forEach(([dx, dy]) => bg.drawImage(rim, dx, dy, HW, HH));
+    bg.drawImage(tint(mask, '#ebb38a'), 0, 0, HW, HH);
     bg.globalCompositeOperation = 'source-atop';
     bg.fillStyle = radial(bg, 228, 396, 30, 300, [[0, 'rgba(255,236,214,.5)'], [.55, 'rgba(255,220,190,0)'], [1, 'rgba(120,48,20,.35)']]); bg.fillRect(0, 0, HW, HH);
     bg.strokeStyle = 'rgba(150,80,50,.35)'; bg.lineWidth = 2; bg.lineCap = 'round';
@@ -885,7 +892,7 @@
     for (let x = 130; x < 330; x += 12) { pg.moveTo(x, 466); pg.lineTo(x + 34, 500); pg.moveTo(x + 34, 466); pg.lineTo(x, 500); } pg.stroke(); pg.restore();
     [[466, 0], [500, 1]].forEach(([y]) => { pg.beginPath(); pg.moveTo(150, y); pg.lineTo(312, y); pg.stroke(); });
     for (let x = 160; x < 305; x += 11) dot(x, 507, 2.4);
-    pg.globalCompositeOperation = 'destination-in'; pg.drawImage(mask, 0, 0); pg.globalCompositeOperation = 'source-over';
+    pg.globalCompositeOperation = 'destination-in'; pg.drawImage(mask, 0, 0, HW, HH); pg.globalCompositeOperation = 'source-over';
     // red and gold bangles on the wrist, always worn
     [[520, '#b3203f'], [534, '#e2b44c'], [548, '#b3203f']].forEach(([y, c], i) => {
       ng.save(); ng.beginPath(); ng.ellipse(228, y, 74, 10, 0, 0, Math.PI); ng.lineWidth = i === 1 ? 7 : 11; ng.strokeStyle = c; ng.stroke();
@@ -893,7 +900,7 @@
       if (i !== 1) for (let k = 1; k < 9; k++) { const t = k / 9 * Math.PI; ng.fillStyle = '#fff6dc'; ng.beginPath(); ng.arc(228 + Math.cos(t) * 74, y + Math.sin(t) * 10, 1.8, 0, 7); ng.fill(); }
     });
     let reveal = 1;
-    const paint = () => { sg.clearRect(0, 0, HW, HH); sg.drawImage(base, 0, 0); sg.save(); sg.beginPath(); sg.arc(cx, HH * .62, reveal * HH * .78, 0, 7); sg.clip(); sg.globalAlpha = .93; sg.drawImage(pat, 0, 0); sg.restore(); sg.drawImage(bang, 0, 0); };
+    const paint = () => { sg.clearRect(0, 0, HW, HH); sg.drawImage(base, 0, 0, HW, HH); sg.save(); sg.beginPath(); sg.arc(cx, HH * .62, reveal * HH * .78, 0, 7); sg.clip(); sg.globalAlpha = .93; sg.drawImage(pat, 0, 0, HW, HH); sg.restore(); sg.drawImage(bang, 0, 0, HW, HH); };
     paint();
     const tex = ctex(shown);
     const hm = mesh(new T.PlaneGeometry(.42, .56), new T.MeshStandardMaterial({ map: tex, alphaTest: .4, side: T.DoubleSide, roughness: .7 })); hm.position.y = .28;
@@ -1460,13 +1467,16 @@
 
   /* ================= render loop ================= */
   let raf = 0, last = performance.now(), ft = 0, fn = 0, warm = 0, lastTurn = performance.now(), lbEl = null;
-  const adapt = dt => {   // if this device struggles: fewer pixels first, then no glow pass, then no shadows
+  const adapt = dt => {   // if this device struggles: no extra edge smoothing, a little less sharpness, no glow, no shadows, then fewer pixels
     if (DEBUG) return; warm += dt; if (warm < 2.5 || dt > .1) return;   // one-off hitches (a page being built) don't count
     ft += dt; fn++; if (fn < 60) return; const avg = ft / fn; ft = fn = 0;
     if (avg < .024) return;   // ~42 fps or better: keep everything
-    if (Q.dpr > 1.05) { Q.dpr = Math.max(1, Q.dpr - .25); gl.setPixelRatio(Q.dpr); layout(); }
+    const less = () => { Q.dpr = Math.max(1, Q.dpr - .25); gl.setPixelRatio(Q.dpr); layout(); };
+    if (post && !Q.noAA && Q.dpr >= 1.75) { Q.noAA = true; post.noMSAA(); }   // at this sharpness edges are smooth anyway
+    else if (Q.dpr > 1.8) less();
     else if (Q.post && post) Q.post = false;
     else if (gl.shadowMap.enabled) { gl.shadowMap.enabled = false; scene.traverse(m => { if (m.material) [].concat(m.material).forEach(x => { x.needsUpdate = true; }); }); }
+    else if (Q.dpr > 1.05) less();
     else if (post && !Q.noAA) { Q.noAA = true; post.noMSAA(); }
   };
   const loop = now => {
