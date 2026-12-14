@@ -17,7 +17,8 @@ const CONFIG = {
   },
 };
 
-/* OUR STORY: each scene = one big photo + up to two polaroids (files live in /img) */
+/* OUR STORY for the Storybook and the other designs: each scene = one big photo + up to two polaroids (files live in /img).
+   (Royal Velvet has its own five photos: see ROYAL below.) */
 const STORY = [
   { season: 'Spring', title: 'Among the <em>tulips</em>', big: 'p-1684', pols: [['p-1731', 'bloom'], ['p-1715', 'us']] },
   { season: 'Golden afternoons', title: 'Slow days by the <em>river</em>', big: 'p-0767', pols: [['p-0734', 'together'], ['p-1254', 'always']] },
@@ -25,10 +26,21 @@ const STORY = [
   { season: 'City lights', title: 'London, <em>hand in hand</em>', big: 'p-2524', pols: [['p-2402', 'wanderers'], ['p-3356', 'evenings']] },
   { season: 'Winter', title: 'Under the <em>winter lights</em>', big: 'p-5380', pols: [['p-5375', 'forever']] },
 ];
-/* FULL ALBUM: every photo opened by "Open the full album" (in this order) */
+/* FULL ALBUM for the Storybook and the other designs (in this order) */
 const ALBUM = ['p-0760', 'p-1684', 'p-1731', 'p-1715', 'p-1688', 'p-1673', 'p-0767', 'p-1254', 'p-0705', 'p-0734', 'p-0744',
   'p-2282', 'p-2289', 'p-2300', 'p-2238', 'p-2244', 'p-2373', 'p-2524', 'p-2402', 'p-3356', 'p-1295', 'p-1301', 'p-1316', 'p-1370',
   'p-1230', 'p-12431', 'p-fullsizerender3', 'p-6239', 'p-6500', 'p-5380', 'p-5375'];
+/* ROYAL VELVET DESIGN: it shows only these five photos (files live in /img/royal).
+   story = the photos in "Our story", album = every photo opened by "Open the album" (in this order).
+   Swap a photo by replacing its file in /img/royal (and /img/royal/sm) under the same name. */
+const ROYAL = {
+  story: [
+    { photo: 'mural', season: 'Just us', title: 'Close, <em>always</em>', line: 'Forehead to forehead, the whole world goes quiet.' },
+    { photo: 'columns', season: 'Quiet afternoons', title: 'Old pillars, <em>new promises</em>', line: 'Slow, sunny hours side by side.' },
+    { photo: 'engage', frame: 'engage-arch', season: 'Celebrations', title: 'Better <em>together</em>', line: 'Dressed in joy, smiling for a lifetime.' },
+  ],
+  album: ['tube', 'river', 'mural', 'columns', 'engage'],
+};
 const VENUES = {
   home: { name: 'Panwala Residence', forText: 'Mehndi · Raas · Haldi', address: '35, Keval Nagar Society, Nr. Water Hills Residency, V.I.P. Road, Althan, Surat', query: 'Keval Nagar Society, VIP Road, Althan, Surat, Gujarat', mapLink: '' },
   farm: { name: 'Someshwar Farm', forText: 'Grahshanti · Wedding', address: 'Opp. Shreepad Park Arena, Nr. Pal Umra Bridge, T P 16, Pal, Surat', query: 'Someshwar Farm, Pal, Surat, Gujarat', mapLink: '' },
